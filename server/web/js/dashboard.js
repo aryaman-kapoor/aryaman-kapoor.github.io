@@ -1,0 +1,410 @@
+// Dashboard. Data comes from the server (which reads a private repo) after sign-in.
+// Everything from the data files is treated as text, never as HTML.
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const safeUrl = u => (typeof u === 'string' && u.startsWith('https://')) ? u : null;
+  const link = (cls, text, url) => { const a = el('a', cls, text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+  const arr = v => Array.isArray(v) ? v : [];
+  const parseDate = s => {
+    if (typeof s !== 'string') return new Date(NaN);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(s);
+  };
+  const fmtDay = d => d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const fmtTime = d => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const stamp = iso => { const d = parseDate(iso); return isNaN(d) ? '' : `Updated ${fmtDay(d)}, ${fmtTime(d)}`; };
+  const left = ms => {
+    if (ms <= 0) return 'Past due';
+    const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    if (d >= 2) return `${d} days`;
+    if (h >= 1) return `${h}h ${m % 60}m`;
+    return `${m}m`;
+  };
+  const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+  // ---------- network ----------
+  const banner = msg => { const b = $('banner'); b.textContent = msg; b.hidden = !msg; };
+  const get = async path => {
+    try {
+      const r = await fetch(path, { cache: 'no-store', credentials: 'same-origin' });
+      if (r.status === 401) { location.href = '/login'; return { ok: false, unauth: true }; }
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      return { ok: r.ok, status: r.status, ...j };
+    } catch (e) { return { ok: false, error: "Can't reach the server." }; }
+  };
+  let dataProblem = '';
+  const load = async name => {
+    const r = await get('/api/data/' + name);
+    if (!r.ok) { dataProblem = r.error || dataProblem; return null; }
+    return r.data;
+  };
+
+  // ---------- tabs ----------
+  const TITLES = { due: 'Due', week: 'This week', morning: 'Morning brief', reading: 'Reading', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
+  const tabs = [...document.querySelectorAll('.tab')];
+  let current = null, textsLoaded = false;
+  const select = (name, { focus = false, updateHash = true } = {}) => {
+    if (!TITLES[name]) name = 'due';
+    const changed = name !== current;
+    current = name;
+    tabs.forEach(t => {
+      const on = t.dataset.tab === name;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    });
+    document.querySelectorAll('.panel').forEach(p => {
+      const on = p.id === 'p-' + name;
+      p.hidden = !on;
+      if (on && changed) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
+    });
+    $('title').textContent = TITLES[name];
+    document.title = `${TITLES[name]} · Dashboard`;
+    if (updateHash && location.hash !== '#' + name && !location.hash.startsWith('#item-')) history.replaceState(null, '', '#' + name);
+    if (name === 'texts' && !textsLoaded) loadTexts();
+  };
+  tabs.forEach(t => t.addEventListener('click', () => select(t.dataset.tab)));
+  document.querySelector('.tabs').addEventListener('keydown', e => {
+    const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+    const i = tabs.findIndex(t => t.dataset.tab === current);
+    let n = -1;
+    if (e.key in keys) n = (i + keys[e.key] + tabs.length) % tabs.length;
+    else if (e.key === 'Home') n = 0;
+    else if (e.key === 'End') n = tabs.length - 1;
+    if (n < 0) return;
+    e.preventDefault();
+    select(tabs[n].dataset.tab, { focus: true });
+  });
+  const fromHash = () => {
+    const h = location.hash.slice(1);
+    if (h.startsWith('item-')) { select('reading', { updateHash: false }); openFromHash(); }
+    else select(TITLES[h] ? h : (current || 'due'), { updateHash: false });
+  };
+  addEventListener('hashchange', fromHash);
+
+  // ---------- header, theme, sign out ----------
+  $('today').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  $('signout').addEventListener('click', async () => {
+    try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) {}
+    location.href = '/login';
+  });
+
+  // ---------- Due ----------
+  let deadlines = [], upcoming = [];
+  const renderDeadlines = data => {
+    const list = $('deadlines'); list.replaceChildren();
+    const items = arr(data && data.items)
+      .filter(i => i && i.due && !isNaN(parseDate(i.due)))
+      .sort((a, b) => parseDate(a.due) - parseDate(b.due));
+    deadlines = items;
+    $('dueStamp').textContent = stamp(data && data.updated);
+    const t = Date.now();
+    const recent = items.filter(i => parseDate(i.due) > t - 86400000 || !i.done);
+    $('dueEmpty').hidden = recent.length > 0;
+    recent.forEach(i => {
+      const d = parseDate(i.due);
+      const li = el('li', i.done ? 'done' : '');
+      li.append(el('span', 'tag', i.course || 'Class'));
+      const t1 = el('span', 't', i.title || 'Untitled');
+      t1.append(el('span', 'm', `${fmtDay(d)}, ${fmtTime(d)}${i.note ? ' · ' + i.note : ''}`));
+      li.append(t1);
+      li.append(el('span', 'left', i.done ? 'Done' : left(d - t)));
+      list.append(li);
+    });
+    upcoming = items.filter(i => !i.done && parseDate(i.due) > t);
+    const soon = upcoming.filter(i => parseDate(i.due) - t < 7 * 86400000).length;
+    const chip = $('chipDue'); chip.textContent = soon; chip.hidden = soon === 0;
+    tick();
+  };
+  const tick = () => {
+    const n = upcoming.find(i => parseDate(i.due) > Date.now());
+    $('next').hidden = !n;
+    if (!n) return;
+    const d = parseDate(n.due);
+    $('nextCount').textContent = left(d - Date.now());
+    $('nextTitle').textContent = n.title || 'Untitled';
+    $('nextMeta').textContent = `${n.course ? n.course + ', ' : ''}${fmtDay(d)} at ${fmtTime(d)}`;
+  };
+  setInterval(tick, 30000);
+
+  // ---------- Week ----------
+  let calendar = null, weekOffset = 0;
+  const monday = off => {
+    const d = new Date(); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7);
+    return d;
+  };
+  const renderWeek = () => {
+    const box = $('week'); box.replaceChildren();
+    const events = arr(calendar && calendar.events);
+    $('weekEmpty').hidden = events.length > 0 || deadlines.length > 0;
+    $('weekStamp').textContent = stamp(calendar && calendar.updated);
+    const start = monday(weekOffset);
+    const end = new Date(start); end.setDate(end.getDate() + 6);
+    $('wkRange').textContent = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} to ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    const byDay = {};
+    const put = (d, item) => (byDay[dayKey(d)] = byDay[dayKey(d)] || []).push(item);
+    events.forEach(e => {
+      const s = parseDate(e && e.start); if (isNaN(s)) return;
+      put(s, { t: s.getTime(), title: e.title || 'Event', when: e.all_day ? 'All day' : fmtTime(s), where: e.where || '', due: false });
+    });
+    deadlines.filter(i => !i.done).forEach(i => {
+      const d = parseDate(i.due); put(d, { t: d.getTime(), title: i.title || 'Due', when: `Due ${fmtTime(d)}`, where: i.course || '', due: true });
+    });
+    const todayKey = dayKey(new Date());
+    for (let k = 0; k < 7; k++) {
+      const d = new Date(start); d.setDate(d.getDate() + k);
+      const col = el('div', 'day' + (dayKey(d) === todayKey ? ' today' : ''));
+      const h = el('h3'); h.append(el('span', '', d.toLocaleDateString(undefined, { weekday: 'short' })), el('span', '', String(d.getDate())));
+      col.append(h);
+      const list = (byDay[dayKey(d)] || []).sort((a, b) => a.t - b.t);
+      if (!list.length) col.append(el('p', 'none', '—'));
+      list.forEach(x => {
+        const ev = el('div', 'ev' + (x.due ? ' due' : ''));
+        ev.append(el('b', '', x.title), el('span', '', x.where ? `${x.when} · ${x.where}` : x.when));
+        col.append(ev);
+      });
+      box.append(col);
+    }
+  };
+  $('wkPrev').addEventListener('click', () => { weekOffset--; renderWeek(); });
+  $('wkNext').addEventListener('click', () => { weekOffset++; renderWeek(); });
+  $('wkToday').addEventListener('click', () => { weekOffset = 0; renderWeek(); });
+
+  // ---------- Morning ----------
+  const renderMorning = data => {
+    const body = $('morningBody'); body.replaceChildren();
+    const secs = arr(data && data.sections);
+    $('morningEmpty').hidden = secs.length > 0;
+    $('morningStamp').textContent = stamp(data && data.updated);
+    if (!secs.length) return;
+    const wrap = el('div', 'mb');
+    secs.forEach(s => {
+      wrap.append(el('h3', '', s.title || ''));
+      const ul = el('ul');
+      arr(s.items).forEach(t => ul.append(el('li', '', String(t))));
+      wrap.append(ul);
+    });
+    body.append(wrap);
+  };
+
+  // ---------- Reading ----------
+  let feedItems = [], filter = 'all';
+  const renderFeed = () => {
+    const feed = $('feed'); feed.replaceChildren();
+    const items = feedItems.filter(i => filter === 'all' || i.kind === filter);
+    $('feedEmpty').hidden = items.length > 0;
+    items.forEach(i => {
+      const det = el('details', 'item');
+      det.id = 'item-' + String(i.id || '').replace(/[^A-Za-z0-9_-]/g, '');
+      const sum = el('summary');
+      const d = parseDate(i.date);
+      sum.append(el('span', 'src', i.kind === 'brief' ? 'Weekly AI and tech brief' : (i.source || 'Newsletter')));
+      const ttl = el('span', 'ttl', i.title || 'Untitled');
+      if (!isNaN(d) && Date.now() - d < 36 * 3600000) ttl.append(el('span', 'new', 'New'));
+      sum.append(ttl);
+      sum.append(el('span', 'when', isNaN(d) ? '' : fmtDay(d)));
+      det.append(sum);
+      const body = el('div', 'body');
+      arr(i.summary).forEach(p => body.append(el('p', '', String(p))));
+      if (arr(i.points).length) {
+        const ul = el('ul');
+        i.points.forEach(pt => {
+          const li = el('li');
+          const url = safeUrl(pt && pt.url);
+          if (url) li.append(link('', pt.text || url, url)); else li.textContent = (pt && pt.text) || String(pt);
+          ul.append(li);
+        });
+        body.append(ul);
+      }
+      const links = arr(i.links).map(l => ({ label: l && l.label, url: safeUrl(l && l.url) })).filter(l => l.url);
+      if (links.length) {
+        const row = el('div', 'links');
+        links.forEach(l => row.append(link('btn btn-quiet', l.label || 'Open', l.url)));
+        body.append(row);
+      }
+      det.append(body);
+      feed.append(det);
+    });
+    const fresh = feedItems.filter(i => { const d = parseDate(i.date); return !isNaN(d) && Date.now() - d < 36 * 3600000; }).length;
+    const chip = $('chipReading'); chip.textContent = fresh; chip.hidden = fresh === 0;
+    openFromHash();
+  };
+  document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
+    filter = b.dataset.f;
+    document.querySelectorAll('.filters button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    renderFeed();
+  }));
+  const openFromHash = () => {
+    if (!location.hash.startsWith('#item-')) return;
+    const t = document.getElementById(location.hash.slice(1));
+    if (!t || !t.matches('details')) return;
+    t.open = true;
+    t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+    t.scrollIntoView({ block: 'start' });
+  };
+
+  // ---------- Courses ----------
+  const renderCourses = data => {
+    const box = $('courses'); box.replaceChildren();
+    const courses = arr(data && data.courses);
+    $('coursesEmpty').hidden = courses.length > 0;
+    $('coursesStamp').textContent = stamp(data && data.updated);
+    courses.forEach(c => {
+      const card = el('article', 'course');
+      card.append(el('h3', '', c.name || c.id || 'Course'));
+      const meta = [c.code, c.instructor].filter(Boolean).join(' · ');
+      if (meta) card.append(el('p', 'meta', meta));
+      const quick = arr(c.links).map(l => ({ label: l && l.label, url: safeUrl(l && l.url) })).filter(l => l.url);
+      if (quick.length) { const q = el('div', 'quick'); quick.forEach(l => q.append(link('', l.label || 'Link', l.url))); card.append(q); }
+      const mats = arr(c.materials).slice().sort((a, b) => parseDate(b.added) - parseDate(a.added));
+      if (mats.length) {
+        const wrap = el('div', 'mats');
+        wrap.append(el('p', '', `${mats.length} ${mats.length === 1 ? 'summary' : 'summaries'}`));
+        mats.forEach(m => {
+          const det = el('details', 'mat');
+          const sm = el('summary'); sm.append(el('b', '', m.title || 'Untitled'));
+          const ad = parseDate(m.added); sm.append(el('span', '', isNaN(ad) ? '' : fmtDay(ad)));
+          det.append(sm);
+          const body = el('div', 'body');
+          arr(m.summary).forEach(p => body.append(el('p', '', String(p))));
+          const url = safeUrl(m.url);
+          if (url) { const row = el('div', 'links'); row.append(link('btn btn-quiet', 'Open in Drive', url)); body.append(row); }
+          det.append(body); wrap.append(det);
+        });
+        card.append(wrap);
+      }
+      box.append(card);
+    });
+  };
+
+  // ---------- Grades ----------
+  let gradesData = null, goal = 90;
+  const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+  const pct = v => (Math.round(v * 10) / 10).toString().replace(/\.0$/, '') + '%';
+  const renderGrades = () => {
+    const box = $('grades'); box.replaceChildren();
+    const courses = arr(gradesData && gradesData.courses);
+    $('gradesEmpty').hidden = courses.length > 0;
+    $('gradesStamp').textContent = stamp(gradesData && gradesData.updated);
+    courses.forEach(c => {
+      const weights = arr(c.weights).map(w => ({ cat: String(w.category || ''), w: num(w.weight) })).filter(w => w.cat && w.w != null);
+      const scores = arr(c.scores).filter(s => num(s.earned) != null && num(s.possible) > 0);
+      const totalW = weights.reduce((a, w) => a + w.w, 0);
+      let scoredW = 0, pts = 0;
+      const rows = weights.map(w => {
+        const sc = scores.filter(s => s.category === w.cat);
+        const poss = sc.reduce((a, s) => a + s.possible, 0);
+        const avg = poss ? sc.reduce((a, s) => a + s.earned, 0) / poss * 100 : null;
+        if (avg != null) { scoredW += w.w; pts += w.w * avg; }
+        return { ...w, avg, n: sc.length };
+      });
+      const card = el('article', 'gcourse');
+      const head = el('div', 'ghead');
+      head.append(el('h3', '', c.name || c.id || 'Course'));
+      const big = el('div', 'gpct');
+      if (scoredW > 0) { big.textContent = pct(pts / scoredW); big.append(el('small', '', `on ${Math.round(scoredW / (totalW || 100) * 100)}% of the grade`)); }
+      else { big.textContent = '—'; }
+      head.append(big); card.append(head);
+      const remaining = totalW - scoredW;
+      if (!weights.length) {
+        card.append(el('p', 'gneed', "Weights aren't set yet. Ask the assistant to read them from the syllabus in your Drive."));
+      } else if (scoredW > 0 && remaining > 0.01) {
+        const need = (goal * totalW - pts) / remaining;
+        const msg = need > 100 ? `A ${goal} isn't reachable anymore: you'd need ${pct(need)} on the remaining ${pct(remaining / totalW * 100)}.`
+          : need <= 0 ? `A ${goal} is already secured, whatever the remaining work scores.`
+          : `To finish at ${goal}% you need about ${pct(need)} on the remaining ${pct(remaining / totalW * 100)} of the grade.`;
+        card.append(el('p', 'gneed', msg));
+      } else if (scoredW > 0) {
+        card.append(el('p', 'gneed', `Everything is graded. Final: ${pct(pts / scoredW)}.`));
+      }
+      if (rows.length) {
+        const ul = el('ul', 'gcats');
+        rows.forEach(r => {
+          const li = el('li');
+          li.append(el('span', '', r.cat), el('span', 'w', pct(r.w)), el('span', r.avg == null ? 'a none' : 'a', r.avg == null ? 'no scores' : pct(r.avg)));
+          ul.append(li);
+        });
+        card.append(ul);
+      }
+      if (scores.length) {
+        const det = el('details', 'gscores');
+        det.append(el('summary', '', `${scores.length} ${scores.length === 1 ? 'score' : 'scores'}`));
+        const ul = el('ul');
+        scores.slice().reverse().forEach(s => {
+          const li = el('li'); li.append(el('b', '', `${s.title || s.category || 'Score'}`), el('span', '', `${s.earned}/${s.possible}`)); ul.append(li);
+        });
+        det.append(ul); card.append(det);
+      }
+      box.append(card);
+    });
+  };
+  document.querySelectorAll('#goalSeg button').forEach(b => b.addEventListener('click', () => {
+    goal = +b.dataset.goal;
+    document.querySelectorAll('#goalSeg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    renderGrades();
+  }));
+
+  // ---------- Texts ----------
+  const loadTexts = async () => {
+    textsLoaded = true;
+    const box = $('bubbles'); box.replaceChildren();
+    $('textsEmpty').hidden = true;
+    const r = await get('/api/textlog');
+    if (!r.ok) { $('textsEmpty').hidden = false; $('textsEmpty').textContent = r.error || "Couldn't load texts."; textsLoaded = false; return; }
+    const msgs = arr(r.messages);
+    if (!msgs.length) { $('textsEmpty').hidden = false; $('textsEmpty').textContent = 'No texts yet.'; return; }
+    msgs.forEach(m => {
+      const b = el('div', 'bub ' + (m.dir === 'in' ? 'in' : 'out'), m.text || '');
+      const d = parseDate(m.at);
+      if (!isNaN(d)) b.append(el('small', '', `${fmtDay(d)}, ${fmtTime(d)}`));
+      box.append(b);
+    });
+  };
+  $('textsReload').addEventListener('click', loadTexts);
+
+  // ---------- System ----------
+  const renderSystem = (control, usage) => {
+    const state = $('sysState');
+    const paused = control && control.paused;
+    state.textContent = control ? (paused ? 'Paused' : 'Running') : 'Unknown';
+    state.className = 'v' + (control && !paused ? ' on' : '');
+    const runs = arr(usage && usage.runs);
+    const startDay = new Date(); startDay.setHours(0, 0, 0, 0);
+    const startWeek = new Date(startDay); startWeek.setDate(startWeek.getDate() - ((startWeek.getDay() + 6) % 7));
+    const today = runs.filter(r => new Date(r.at) >= startDay).length;
+    const week = runs.filter(r => new Date(r.at) >= startWeek).length;
+    const dc = (control && control.daily_run_cap) || 30, wc = (control && control.weekly_run_cap) || 160;
+    const set = (v, meter, capEl, n, cap, label) => {
+      $(v).textContent = n;
+      const p = Math.min(100, Math.round(n / cap * 100));
+      $(meter).style.width = p + '%';
+      $(meter).classList.toggle('warn', p >= 80);
+      $(capEl).textContent = `${p}% of the ${cap}-run ${label} limit`;
+    };
+    set('sysToday', 'meterToday', 'sysTodayCap', today, dc, 'daily');
+    set('sysWeek', 'meterWeek', 'sysWeekCap', week, wc, 'weekly');
+  };
+
+  // ---------- go ----------
+  fromHash();
+  (async () => {
+    const [dl, morning, feed, control, usage, courses, grades, cal] = await Promise.all(
+      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar'].map(load));
+    if (dataProblem) banner(dataProblem);
+    renderDeadlines(dl);
+    renderMorning(morning);
+    feedItems = arr(feed && feed.items).slice().sort((a, b) => parseDate(b.date) - parseDate(a.date));
+    renderFeed();
+    renderCourses(courses);
+    gradesData = grades; renderGrades();
+    calendar = cal; renderWeek();
+    renderSystem(control, usage);
+  })();
+})();

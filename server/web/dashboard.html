@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Aryaman Kapoor</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/dashboard.css">
+<script src="/js/mode-init.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="rail glass" id="rail" aria-label="Dashboard sections">
+  <div class="tabs" role="tablist" aria-orientation="vertical">
+    <button class="tab" role="tab" id="tab-due" data-tab="due" aria-controls="p-due" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg>
+      <span class="lbl">Due</span><span class="chip" id="chipDue" hidden></span>
+    </button>
+    <button class="tab" role="tab" id="tab-week" data-tab="week" aria-controls="p-week" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+      <span class="lbl">Week</span>
+    </button>
+    <button class="tab" role="tab" id="tab-morning" data-tab="morning" aria-controls="p-morning" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 5v3M4.7 9.7l1.8 1.8M19.3 9.7l-1.8 1.8"/></svg>
+      <span class="lbl">Morning</span>
+    </button>
+    <button class="tab" role="tab" id="tab-reading" data-tab="reading" aria-controls="p-reading" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12v14H4zM16 9h4v8a2 2 0 0 1-4 2M7.5 9h5M7.5 13h5"/></svg>
+      <span class="lbl">Reading</span><span class="chip" id="chipReading" hidden></span>
+    </button>
+    <button class="tab" role="tab" id="tab-courses" data-tab="courses" aria-controls="p-courses" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11.5V16c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8v-4.5"/></svg>
+      <span class="lbl">Courses</span>
+    </button>
+    <button class="tab" role="tab" id="tab-grades" data-tab="grades" aria-controls="p-grades" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>
+      <span class="lbl">Grades</span>
+    </button>
+    <button class="tab" role="tab" id="tab-texts" data-tab="texts" aria-controls="p-texts" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H10l-5 4v-4H4z"/></svg>
+      <span class="lbl">Texts</span>
+    </button>
+    <button class="tab" role="tab" id="tab-system" data-tab="system" aria-controls="p-system" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg>
+      <span class="lbl">System</span>
+    </button>
+  </div>
+</nav>
+
+<main id="main" class="stage">
+  <header class="dash-head">
+    <div>
+      <p id="today" class="muted"></p>
+      <h1 id="title">Due</h1>
+    </div>
+    <button class="mode-btn" id="modeBtn" type="button" aria-label="Switch to dark mode">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <mask id="moonCut"><rect x="-4" y="-4" width="32" height="32" fill="#fff"/><circle class="cut" r="7" fill="#000"/></mask>
+        <circle class="core" cx="12" cy="12" mask="url(#moonCut)"/>
+        <g class="rays">
+          <line x1="12" y1="1.5" x2="12" y2="3.5"/><line x1="12" y1="20.5" x2="12" y2="22.5"/>
+          <line x1="1.5" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22.5" y2="12"/>
+          <line x1="4.6" y1="4.6" x2="6" y2="6"/><line x1="18" y1="18" x2="19.4" y2="19.4"/>
+          <line x1="4.6" y1="19.4" x2="6" y2="18"/><line x1="18" y1="6" x2="19.4" y2="4.6"/>
+        </g>
+      </svg>
+    </button>
+  </header>
+
+  <p class="banner" id="banner" role="status" hidden></p>
+
+  <!-- Due -->
+  <section class="panel" role="tabpanel" id="p-due" aria-labelledby="tab-due">
+    <div class="next" id="next" hidden>
+      <p class="next-label">Next due</p>
+      <p class="count" id="nextCount"></p>
+      <p class="next-title" id="nextTitle"></p>
+      <p class="muted" id="nextMeta"></p>
+    </div>
+    <ol class="deadlines" id="deadlines"></ol>
+    <p class="empty" id="dueEmpty" hidden>Nothing due. Text the assistant "add quiz due Friday 5pm for MATH 2405H" to add something, or wait for Canvas notices to fill this in.</p>
+    <p class="stamp" id="dueStamp"></p>
+  </section>
+
+  <!-- Week -->
+  <section class="panel" role="tabpanel" id="p-week" aria-labelledby="tab-week" hidden>
+    <div class="week-bar">
+      <div class="seg" role="group" aria-label="Change week">
+        <button type="button" id="wkPrev" aria-label="Previous week">‹</button>
+        <button type="button" id="wkToday">This week</button>
+        <button type="button" id="wkNext" aria-label="Next week">›</button>
+      </div>
+      <p class="week-range" id="wkRange"></p>
+    </div>
+    <div class="week" id="week"></div>
+    <p class="empty" id="weekEmpty" hidden>No calendar data yet. It refreshes every morning, or text "refresh calendar".</p>
+    <p class="stamp" id="weekStamp"></p>
+  </section>
+
+  <!-- Morning -->
+  <section class="panel" role="tabpanel" id="p-morning" aria-labelledby="tab-morning" hidden>
+    <div id="morningBody"></div>
+    <p class="empty" id="morningEmpty" hidden>The morning brief is set up but paused until next semester. When it runs, it's texted to you each morning and the school part appears here.</p>
+    <p class="stamp" id="morningStamp"></p>
+  </section>
+
+  <!-- Reading -->
+  <section class="panel" role="tabpanel" id="p-reading" aria-labelledby="tab-reading" hidden>
+    <div class="filters" role="group" aria-label="Filter reading">
+      <button type="button" data-f="all" aria-pressed="true">All</button>
+      <button type="button" data-f="brief" aria-pressed="false">Weekly brief</button>
+      <button type="button" data-f="newsletter" aria-pressed="false">Newsletters</button>
+    </div>
+    <div class="feed" id="feed"></div>
+    <p class="empty" id="feedEmpty" hidden>Nothing here yet. The newsletter digest adds summaries each evening, and the AI and tech brief arrives Monday mornings.</p>
+  </section>
+
+  <!-- Courses -->
+  <section class="panel" role="tabpanel" id="p-courses" aria-labelledby="tab-courses" hidden>
+    <div class="courses" id="courses"></div>
+    <p class="empty" id="coursesEmpty" hidden>No courses yet. Text the assistant "summarize week 5 of MATH 2405H" and it reads the file from your Drive folder "VT Courses" and adds it here.</p>
+    <p class="stamp" id="coursesStamp"></p>
+  </section>
+
+  <!-- Grades -->
+  <section class="panel" role="tabpanel" id="p-grades" aria-labelledby="tab-grades" hidden>
+    <div class="grades-bar">
+      <p class="muted small">Goal for each course</p>
+      <div class="seg" role="group" aria-label="Grade goal" id="goalSeg">
+        <button type="button" data-goal="90" aria-pressed="true">A · 90</button>
+        <button type="button" data-goal="80" aria-pressed="false">B · 80</button>
+        <button type="button" data-goal="70" aria-pressed="false">C · 70</button>
+      </div>
+    </div>
+    <div class="grades" id="grades"></div>
+    <p class="empty" id="gradesEmpty" hidden>No grades yet. Text "grade MATH 2405H quiz 3 92/100" after you get one back. The assistant reads each class's weights from its syllabus in your Drive.</p>
+    <p class="stamp" id="gradesStamp"></p>
+  </section>
+
+  <!-- Texts -->
+  <section class="panel" role="tabpanel" id="p-texts" aria-labelledby="tab-texts" hidden>
+    <div class="texts-bar">
+      <p class="muted small">Your recent texts with the assistant</p>
+      <button class="btn btn-quiet btn-sm" type="button" id="textsReload">Refresh</button>
+    </div>
+    <div class="bubbles" id="bubbles"></div>
+    <p class="empty" id="textsEmpty" hidden>No texts yet.</p>
+  </section>
+
+  <!-- System -->
+  <section class="panel" role="tabpanel" id="p-system" aria-labelledby="tab-system" hidden>
+    <div class="sys">
+      <div class="sys-card">
+        <p class="k">Automations</p>
+        <p class="v" id="sysState">Loading</p>
+        <p class="muted small">Text the assistant "pause everything" or "resume" to change this.</p>
+      </div>
+      <div class="sys-card">
+        <p class="k">Runs today</p>
+        <p class="v" id="sysToday">0</p>
+        <div class="meter"><i id="meterToday"></i></div>
+        <p class="muted small" id="sysTodayCap"></p>
+      </div>
+      <div class="sys-card">
+        <p class="k">Runs this week</p>
+        <p class="v" id="sysWeek">0</p>
+        <div class="meter"><i id="meterWeek"></i></div>
+        <p class="muted small" id="sysWeekCap"></p>
+      </div>
+    </div>
+    <h3 class="sub-h">Scheduled tasks</h3>
+    <ul class="tasks">
+      <li><b>Text the assistant</b><span>Runs right after you text it</span></li>
+      <li><b>Calendar refresh</b><span>Every morning, around 5 AM</span></li>
+      <li><b>Newsletter digest</b><span>Every evening at 8:47 PM</span></li>
+      <li><b>AI and tech brief</b><span>Mondays at 8:42 AM</span></li>
+      <li><b>Morning brief</b><span>Set up, paused until the semester starts</span></li>
+    </ul>
+  </section>
+</main>
+
+<button class="fab" id="signout" type="button">Sign out</button>
+
+<script src="/js/theme.js"></script>
+<script src="/js/dashboard.js"></script>
+</body>
+</html>

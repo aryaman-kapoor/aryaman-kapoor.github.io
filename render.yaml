@@ -1,5 +1,6 @@
 # Render Blueprint: one free web service that turns incoming-text webhooks
-# into a run of the "Text the assistant" scheduled task.
+# into a run of the "Text the assistant" scheduled task, and serves the
+# private two-step-login dashboard. Secrets are typed into Render, never here.
 services:
   - type: web
     name: aman-assistant-hook
@@ -22,4 +23,17 @@ services:
       - key: ROUTINE_FIRE_TOKEN       # copy from the task's API trigger (shown once)
         sync: false
       - key: WEBHOOK_SIGNING_SECRET   # optional: Inkbox's signing secret, if it gives one
+        sync: false
+      # ---- private dashboard ----
+      - key: DASH_PASSWORD_HASH       # output of server/make_hash.py (not the password)
+        sync: false
+      - key: SESSION_SECRET           # signs cookies; Render makes a random one
+        generateValue: true
+      - key: INKBOX_API_KEY           # texts the sign-in code and reads the text log
+        sync: false
+      - key: INKBOX_IDENTITY_ID
+        value: "e8928d81-869d-4ad7-a3f0-081114560f13"
+      - key: GH_DATA_REPO             # private data repo, as owner/name
+        sync: false
+      - key: GH_DATA_TOKEN            # fine-grained token: that one repo, Contents read-only
         sync: false

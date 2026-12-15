@@ -1,13 +1,18 @@
 # aryamank12345.github.io
 
-Personal site and dashboard for Aryaman Kapoor. Plain HTML, CSS and JavaScript on GitHub Pages.
+Personal site for Aryaman Kapoor. Plain HTML, CSS and JavaScript on GitHub Pages.
 
-- `index.html` main page
-- `signin.html` workspace sign-in (front end only)
-- `dashboard.html` dashboard; reads the JSON files in `data/`
-- `data/` updated by scheduled Claude tasks:
-  - `deadlines.json` school deadlines
-  - `feed.json` weekly AI and tech brief, newsletter summaries
-  - `morning.json` school part of the morning brief
-  - `control.json` pause switch and run limits every task checks first
-  - `usage.json` log of task runs, kept for 14 days
+- `index.html` main page. Nothing private lives in this repo.
+- `server/` small Flask service on Render (free plan):
+  - relays incoming texts to the assistant task
+  - serves the private dashboard at `/login` and `/dashboard`
+  - `make_hash.py` makes the password hash (run it on your own computer)
+  - `web/` the login page and the tabbed dashboard
+
+## How the dashboard stays private
+
+1. Sign in with a password. The server only holds a scrypt hash of it.
+2. A new device gets a 6-digit code by text. After that the device is trusted for 30 days.
+3. Dashboard data lives in a separate private repo. The server reads it with a read-only token stored in Render.
+
+All secrets are set in the Render dashboard (see `render.yaml` for the names). None are committed.

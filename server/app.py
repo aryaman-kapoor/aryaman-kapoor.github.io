@@ -33,9 +33,14 @@ import urllib.request
 from collections import OrderedDict
 from datetime import datetime, timezone
 
-from flask import Flask, abort, jsonify, request
+from flask import Flask, abort, jsonify, redirect, request
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+import dash
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)  # so cookies are marked Secure behind Render's proxy
+app.register_blueprint(dash.bp)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("hook")
 
@@ -180,9 +185,18 @@ def _schedule_fire():
 # ---------- routes ----------
 
 @app.get("/")
+def home():
+    return redirect("/dashboard")
+
+
 @app.get("/healthz")
 def health():
-    return jsonify(ok=True, configured=bool(FIRE_URL and FIRE_TOKEN and PATH_SECRET and ALLOWED_NUMBER), **_stats)
+    return jsonify(ok=True, configured=bool(FIRE_URL and FIRE_TOKEN and PATH_SECRET and ALLOWED_NUMBER),
+                   login_configured=dash.enabled(),
+                   data_configured=bool(os.environ.get("GH_DATA_REPO") and os.environ.get("GH_DATA_TOKEN")),
+                   inkbox_configured=bool(os.environ.get("INKBOX_API_KEY")),
+                   logins=dash.stats["logins"], codes_sent=dash.stats["code_sent"],
+                   code_send_errors=dash.stats["send_errors"], **_stats)
 
 
 @app.post("/hook/<secret>")
