@@ -268,7 +268,7 @@ def dashboard_page():
 
 @bp.get("/<any(css,js,fonts,assets):folder>/<path:name>")
 def static_files(folder, name):
-    return send_from_directory(os.path.join(WEB, folder), name, max_age=3600)
+    return send_from_directory(os.path.join(WEB, folder), name, max_age=0)
 
 
 # ---------- auth API ----------
