@@ -307,7 +307,7 @@ def api_login():
         stats["send_errors"] += 1
         stats["last_send_error"] = err
         log.warning("code text failed: %s", err)
-        return jsonify(error="Couldn't text the code. Try again in a minute."), 502
+        return jsonify(error="Couldn't text the code. Try again in a minute. (Detail: %s)" % err[:160]), 502
     stats["code_sent"] += 1
     cid = secrets.token_urlsafe(16)
     with _lock:
