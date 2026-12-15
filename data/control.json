@@ -1,0 +1,6 @@
+{
+  "paused": false,
+  "daily_run_cap": 30,
+  "weekly_run_cap": 160,
+  "note": "Every scheduled task reads this file first. If paused is true, or today's or this week's runs in usage.json reach the cap, the task stops without doing anything."
+}

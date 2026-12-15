@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aryaman Kapoor</title>
+<meta name="claude:search" content="A personal portfolio website for a university math student, with a hero portrait, a machine learning research case study, an experience timeline and a contact list. Maroon and orange colours with a frosted glass navigation bar and an animated light and dark mode switch. A footer link leads to a private workspace sign-in page.">
+<meta name="description" content="Aryaman Kapoor studies math and CMDA at Virginia Tech and does machine learning research on hate speech and sarcasm.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<script>
+  (function () {
+    var m; try { m = localStorage.getItem('mode'); } catch (e) {}
+    if (!m) m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.mode = m;
+  })();
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="nav glass" aria-label="Main">
+  <a class="logo" href="#top" aria-label="Aryaman Kapoor, back to top">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect class="tile" width="32" height="32" rx="9"/>
+      <path class="wave" d="M4.5 16C8 5.5 12.5 5.5 16 16S24 26.5 27.5 16" fill="none" stroke-width="2.4" stroke-linecap="round"/>
+      <circle class="dot" cx="10.25" cy="8.6" r="2.1"/>
+      <circle class="dot" cx="16" cy="16" r="2.1"/>
+      <circle class="dot" cx="21.75" cy="23.4" r="2.1"/>
+    </svg>
+  </a>
+  <ul>
+    <li><a href="#research">Research</a></li>
+    <li><a href="#experience">Experience</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+  <button class="mode-btn" id="modeBtn" type="button" aria-label="Switch to dark mode">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <mask id="moonCut"><rect x="-4" y="-4" width="32" height="32" fill="#fff"/><circle class="cut" r="7" fill="#000"/></mask>
+      <circle class="core" cx="12" cy="12" mask="url(#moonCut)"/>
+      <g class="rays">
+        <line x1="12" y1="1.5" x2="12" y2="3.5"/><line x1="12" y1="20.5" x2="12" y2="22.5"/>
+        <line x1="1.5" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22.5" y2="12"/>
+        <line x1="4.6" y1="4.6" x2="6" y2="6"/><line x1="18" y1="18" x2="19.4" y2="19.4"/>
+        <line x1="4.6" y1="19.4" x2="6" y2="18"/><line x1="18" y1="6" x2="19.4" y2="4.6"/>
+      </g>
+    </svg>
+  </button>
+</nav>
+
+<main id="main">
+  <header class="hero wrap" id="top">
+    <div class="hero-grid">
+      <div>
+        <h1><span>Aryaman</span><span>Kapoor</span></h1>
+        <p class="lede">I study math at Virginia Tech and build models that have to work on messy, real-world data.</p>
+        <p class="facts">Math (Applied Computational Mathematics) and CMDA, with a CS minor. First-year.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#research">Read my research</a>
+          <a class="btn btn-quiet" href="#contact">Get in touch</a>
+        </div>
+      </div>
+      <figure class="portrait">
+        <picture>
+          <source srcset="assets/portrait.webp" type="image/webp">
+          <img src="assets/portrait.jpg" width="960" height="1200" alt="Aryaman Kapoor in a light linen jacket, with the Manhattan skyline at night behind him">
+        </picture>
+      </figure>
+    </div>
+  </header>
+
+  <section class="block" id="research" aria-labelledby="research-h">
+    <div class="wrap">
+      <h2 class="title" id="research-h">Research</h2>
+      <details class="study" id="study">
+        <summary>
+          <span class="sum-text">
+            <span class="sum-title">Catching hate speech when the data is lopsided and the tone is sarcastic</span>
+            <span class="sum-meta">Machine learning on text and memes, with 0.87 F1 on sarcastic posts.</span>
+          </span>
+          <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+        </summary>
+      <div class="case">
+        <dl>
+          <dt>Datasets</dt><dd>Davidson, HateXplain, Hateful Memes</dd>
+          <dt>Methods</dt><dd>BERT, XGBoost, CNN, LSTM, VGG16</dd>
+          <dt>Tools</dt><dd>PyTorch, TensorFlow, Hugging Face, scikit-learn</dd>
+          <dt>Follow-up</dt><dd>ModalityShift, in progress</dd>
+          <div class="result"><b>0.87</b><span>F1 on sarcastic posts</span></div>
+        </dl>
+        <div class="prose">
+          <h3>The problem</h3>
+          <p>Most posts in hate-speech datasets aren't hateful, so models learn to play it safe and miss the cases that matter. Sarcasm makes it worse: the words say one thing and the meaning says another.</p>
+          <h3>What I did</h3>
+          <p>I compared transformer, tree-based and neural approaches across text and image-and-text datasets, and tested how each handled class imbalance and sarcastic phrasing.</p>
+          <h3>What I found</h3>
+          <p><span class="todo">Write one paragraph on the headline result and what surprised you, in words a curious non-specialist could follow.</span></p>
+          <h3>What's next</h3>
+          <p>ModalityShift looks at what happens when the same idea moves between text and images.</p>
+        </div>
+      </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="block" id="experience" aria-labelledby="experience-h">
+    <div class="wrap">
+      <h2 class="title" id="experience-h">Experience</h2>
+      <ol class="timeline" reversed>
+        <li><span class="when">2026 to now</span><div><h3>Virginia Tech</h3><p>Math and CMDA, CS minor. Coursework in honors linear algebra and differential equations, and data structures in Java.</p></div></li>
+        <li><span class="when">Ongoing</span><div><h3>Hate-speech and sarcasm research</h3><p>Independent machine learning research on class imbalance and sarcasm, now continuing as ModalityShift.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="block" id="contact" aria-labelledby="contact-h">
+    <div class="wrap">
+      <h2 class="title" id="contact-h">Contact</h2>
+      <div>
+        <ul class="links">
+          <li>
+            <span class="k">Email <span class="pref">(preferred)</span></span>
+            <a class="v" href="mailto:aryaman.kapoor14@gmail.com">aryaman.kapoor14@gmail.com</a>
+            <button class="btn btn-quiet act" type="button" id="copyEmail" data-email="aryaman.kapoor14@gmail.com">Copy</button>
+          </li>
+          <li>
+            <span class="k">LinkedIn</span>
+            <a class="v" href="https://www.linkedin.com/in/aryaman-kapoor1738/" rel="me noopener" target="_blank">linkedin.com/in/aryaman-kapoor1738</a>
+            <a class="btn btn-quiet act" href="https://www.linkedin.com/in/aryaman-kapoor1738/" rel="me noopener" target="_blank" aria-label="Open LinkedIn in a new tab">Open</a>
+          </li>
+          <li>
+            <span class="k">GitHub</span>
+            <a class="v" href="https://github.com/aryamank12345" rel="me noopener" target="_blank">github.com/aryamank12345</a>
+            <a class="btn btn-quiet act" href="https://github.com/aryamank12345" rel="me noopener" target="_blank" aria-label="Open GitHub in a new tab">Open</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>© 2026 Aryaman Kapoor</span>
+    <a href="signin.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      Workspace sign in
+    </a>
+  </div>
+</footer>
+
+<script src="js/theme.js"></script>
+<script>
+  (() => {
+    const study = document.getElementById('study');
+    const openStudy = () => { study.open = true; };
+    document.querySelectorAll('a[href="#research"]').forEach(a => a.addEventListener('click', openStudy));
+    if (location.hash === '#research') openStudy();
+
+    const b = document.getElementById('copyEmail');
+    b.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(b.dataset.email);
+        b.textContent = 'Copied'; b.classList.add('copied');
+      } catch (e) {
+        b.textContent = 'Copy failed';
+      }
+      setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('copied'); }, 1800);
+    });
+  })();
+</script>
+</body>
+</html>
