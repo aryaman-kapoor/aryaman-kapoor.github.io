@@ -46,11 +46,13 @@
   };
 
   // ---------- tabs ----------
-  const TITLES = { due: 'Due', week: 'This week', morning: 'Morning brief', reading: 'Reading', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
+  const hour = new Date().getHours();
+  const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', reading: 'Reading', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
   const tabs = [...document.querySelectorAll('.tab')];
   let current = null, textsLoaded = false;
   const select = (name, { focus = false, updateHash = true } = {}) => {
-    if (!TITLES[name]) name = 'due';
+    if (!TITLES[name]) name = 'home';
     const changed = name !== current;
     current = name;
     tabs.forEach(t => {
@@ -59,13 +61,13 @@
       t.tabIndex = on ? 0 : -1;
       if (on && focus) t.focus();
     });
-    document.querySelectorAll('.panel').forEach(p => {
+    document.querySelectorAll('[role="tabpanel"]').forEach(p => {
       const on = p.id === 'p-' + name;
       p.hidden = !on;
       if (on && changed) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
     });
     $('title').textContent = TITLES[name];
-    document.title = `${TITLES[name]} · Dashboard`;
+    document.title = name === 'home' ? 'Dashboard' : `${TITLES[name]} · Dashboard`;
     if (updateHash && location.hash !== '#' + name && !location.hash.startsWith('#item-')) history.replaceState(null, '', '#' + name);
     if (name === 'texts' && !textsLoaded) loadTexts();
   };
@@ -84,7 +86,7 @@
   const fromHash = () => {
     const h = location.hash.slice(1);
     if (h.startsWith('item-')) { select('reading', { updateHash: false }); openFromHash(); }
-    else select(TITLES[h] ? h : (current || 'due'), { updateHash: false });
+    else select(TITLES[h] ? h : (current || 'home'), { updateHash: false });
   };
   addEventListener('hashchange', fromHash);
 
@@ -285,8 +287,19 @@
   };
 
   // ---------- Grades ----------
-  let gradesData = null, goal = 90;
   const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+  let gradesData = null, goal = 90;
+  const gradeOf = c => {
+    const weights = arr(c.weights).map(w => ({ cat: String(w.category || ''), w: num(w.weight) })).filter(w => w.cat && w.w != null);
+    const scores = arr(c.scores).filter(s => num(s.earned) != null && num(s.possible) > 0);
+    let scoredW = 0, pts = 0;
+    weights.forEach(w => {
+      const sc = scores.filter(s => s.category === w.cat);
+      const poss = sc.reduce((a, s) => a + s.possible, 0);
+      if (poss) { scoredW += w.w; pts += w.w * sc.reduce((a, s) => a + s.earned, 0) / poss * 100; }
+    });
+    return scoredW > 0 ? pts / scoredW : null;
+  };
   const pct = v => (Math.round(v * 10) / 10).toString().replace(/\.0$/, '') + '%';
   const renderGrades = () => {
     const box = $('grades'); box.replaceChildren();
@@ -352,11 +365,13 @@
   }));
 
   // ---------- Texts ----------
+  let textCache = null, textFailed = false;
+  const fetchTexts = async () => { const r = await get('/api/textlog'); textFailed = !r.ok; textCache = r.ok ? arr(r.messages) : []; return r; };
   const loadTexts = async () => {
     textsLoaded = true;
     const box = $('bubbles'); box.replaceChildren();
     $('textsEmpty').hidden = true;
-    const r = await get('/api/textlog');
+    const r = await fetchTexts();
     if (!r.ok) { $('textsEmpty').hidden = false; $('textsEmpty').textContent = r.error || "Couldn't load texts."; textsLoaded = false; return; }
     const msgs = arr(r.messages);
     if (!msgs.length) { $('textsEmpty').hidden = false; $('textsEmpty').textContent = 'No texts yet.'; return; }
@@ -392,6 +407,118 @@
     set('sysWeek', 'meterWeek', 'sysWeekCap', week, wc, 'weekly');
   };
 
+
+  // ---------- Home ----------
+  const ICONS = {};
+  tabs.forEach(t => { const svg = t.querySelector('svg'); if (svg) ICONS[t.dataset.tab] = svg.innerHTML; });
+  const svgIcon = name => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONS[name] || ''; // our own markup, copied from the tab buttons
+    return s;
+  };
+  let homeData = {};
+  const tile = (name, label, wide) => {
+    const b = el('button', 'tile glass' + (wide ? ' w2' : ''));
+    b.type = 'button';
+    b.addEventListener('click', () => select(name));
+    const h = el('div', 'th'); h.append(svgIcon(name), el('span', '', label), el('span', 'go', 'Open'));
+    b.append(h);
+    return b;
+  };
+  const renderHome = () => {
+    const box = $('bento'); box.replaceChildren();
+    const now = Date.now();
+    const { morning, control, usage, courses } = homeData;
+
+    // Due
+    const due = tile('due', 'Next due', true);
+    const n = upcoming.find(i => parseDate(i.due) > now);
+    if (n) {
+      const d = parseDate(n.due);
+      due.append(el('div', 'big', left(d - now)), el('div', 'line', n.title || 'Untitled'));
+      const week = upcoming.filter(i => parseDate(i.due) - now < 7 * 86400000).length;
+      due.append(el('div', 'sub', `${n.course ? n.course + ', ' : ''}${fmtDay(d)} at ${fmtTime(d)} · ${week} due this week`));
+    } else due.append(el('div', 'mid', 'All clear'), el('div', 'sub', 'Nothing due right now.'));
+    box.append(due);
+
+    // Today
+    const today = tile('week', 'Today', true);
+    const tk = dayKey(new Date());
+    const items = [];
+    arr(calendar && calendar.events).forEach(e => { const s = parseDate(e && e.start); if (!isNaN(s) && dayKey(s) === tk) items.push({ t: s, title: e.title || 'Event', when: e.all_day ? 'All day' : fmtTime(s) }); });
+    upcoming.forEach(i => { const d = parseDate(i.due); if (dayKey(d) === tk) items.push({ t: d, title: i.title || 'Due', when: 'Due ' + fmtTime(d) }); });
+    items.sort((a, b) => a.t - b.t);
+    if (items.length) {
+      const ul = el('ul');
+      items.slice(0, 4).forEach(x => { const li = el('li'); li.append(el('b', '', x.title), el('span', '', x.when)); ul.append(li); });
+      today.append(ul);
+      if (items.length > 4) today.append(el('div', 'sub', `+${items.length - 4} more`));
+    } else today.append(el('div', 'mid', 'Free day'), el('div', 'sub', 'Nothing on your calendar today.'));
+    box.append(today);
+
+    // Grades
+    const gr = tile('grades', 'Grades');
+    const gc = arr(gradesData && gradesData.courses);
+    if (gc.length) {
+      const ul = el('ul');
+      gc.slice(0, 4).forEach(c => { const g = gradeOf(c); const li = el('li'); li.append(el('b', '', c.name || c.id || 'Course'), el('span', g == null ? '' : 'pct', g == null ? '—' : pct(g))); ul.append(li); });
+      gr.append(ul);
+    } else gr.append(el('div', 'none', 'Text a score to start tracking.'));
+    box.append(gr);
+
+    // Reading
+    const rd = tile('reading', 'Reading');
+    if (feedItems.length) {
+      const fresh = feedItems.filter(i => { const d = parseDate(i.date); return !isNaN(d) && now - d < 36 * 3600000; }).length;
+      rd.append(el('div', 'line', feedItems[0].title || 'Untitled'));
+      rd.append(el('div', 'sub', fresh ? `${fresh} new` : (feedItems[0].kind === 'brief' ? 'Weekly brief' : (feedItems[0].source || 'Newsletter'))));
+    } else rd.append(el('div', 'none', 'Newsletter summaries land here each evening.'));
+    box.append(rd);
+
+    // Courses
+    const co = tile('courses', 'Courses');
+    const cs = arr(courses && courses.courses);
+    if (cs.length) {
+      const mats = cs.flatMap(c => arr(c.materials).map(m => ({ ...m, course: c.name }))).sort((a, b) => parseDate(b.added) - parseDate(a.added));
+      co.append(el('div', 'mid', String(cs.length)));
+      co.append(el('div', 'sub', mats.length ? `Latest: ${mats[0].title || 'summary'}` : `${cs.length === 1 ? 'course' : 'courses'}, no summaries yet`));
+    } else co.append(el('div', 'none', 'Text "summarize week 5 of MATH 2405H" to add one.'));
+    box.append(co);
+
+    // Texts
+    const tx = tile('texts', 'Texts');
+    const last = (textCache || []).slice(-1)[0];
+    if (last) {
+      tx.append(el('div', 'quote', last.text || ''));
+      const d = parseDate(last.at);
+      tx.append(el('div', 'sub', `${last.dir === 'in' ? 'You' : 'Assistant'}${isNaN(d) ? '' : ', ' + fmtTime(d)}`));
+    } else tx.append(el('div', 'none', textFailed ? "Couldn't load texts." : textCache ? 'No texts yet.' : 'Loading…'));
+    box.append(tx);
+
+    // Morning
+    const mo = tile('morning', 'Morning brief', true);
+    const secs = arr(morning && morning.sections);
+    if (secs.length) {
+      const ul = el('ul');
+      secs.flatMap(s => arr(s.items)).slice(0, 3).forEach(t => { const li = el('li'); li.append(el('b', '', String(t))); ul.append(li); });
+      mo.append(ul);
+      mo.append(el('div', 'sub', stamp(morning.updated)));
+    } else mo.append(el('div', 'mid', 'Paused'), el('div', 'sub', 'Starts again with the semester.'));
+    box.append(mo);
+
+    // System
+    const sy = tile('system', 'System', true);
+    const paused = control && control.paused;
+    const st = el('div', 'mid'); st.append(el('span', 'dot' + (paused || !control ? ' off' : '')), document.createTextNode(control ? (paused ? 'Paused' : 'Running') : 'Unknown'));
+    sy.append(st);
+    const startDay = new Date(); startDay.setHours(0, 0, 0, 0);
+    const runs = arr(usage && usage.runs).filter(r => new Date(r.at) >= startDay).length;
+    const cap = (control && control.daily_run_cap) || 30;
+    sy.append(el('div', 'sub', `${runs} of ${cap} runs used today`));
+    box.append(sy);
+  };
+
   // ---------- go ----------
   fromHash();
   (async () => {
@@ -406,5 +533,9 @@
     gradesData = grades; renderGrades();
     calendar = cal; renderWeek();
     renderSystem(control, usage);
+    homeData = { morning, control, usage, courses };
+    renderHome();
+    await fetchTexts();
+    renderHome();
   })();
 })();

@@ -13,9 +13,28 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
+<div class="field" aria-hidden="true"><i></i><i></i><i></i></div>
+
 <nav class="rail glass" id="rail" aria-label="Dashboard sections">
+  <button class="mode-btn" id="modeBtn" type="button" aria-label="Switch to dark mode">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <mask id="moonCut"><rect x="-4" y="-4" width="32" height="32" fill="#fff"/><circle class="cut" r="7" fill="#000"/></mask>
+        <circle class="core" cx="12" cy="12" mask="url(#moonCut)"/>
+        <g class="rays">
+          <line x1="12" y1="1.5" x2="12" y2="3.5"/><line x1="12" y1="20.5" x2="12" y2="22.5"/>
+          <line x1="1.5" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22.5" y2="12"/>
+          <line x1="4.6" y1="4.6" x2="6" y2="6"/><line x1="18" y1="18" x2="19.4" y2="19.4"/>
+          <line x1="4.6" y1="19.4" x2="6" y2="18"/><line x1="18" y1="6" x2="19.4" y2="4.6"/>
+        </g>
+      </svg>
+    </button>
+  <span class="rail-rule" aria-hidden="true"></span>
   <div class="tabs" role="tablist" aria-orientation="vertical">
-    <button class="tab" role="tab" id="tab-due" data-tab="due" aria-controls="p-due" aria-selected="true">
+    <button class="tab" role="tab" id="tab-home" data-tab="home" aria-controls="p-home" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>
+      <span class="lbl">Home</span>
+    </button>
+    <button class="tab" role="tab" id="tab-due" data-tab="due" aria-controls="p-due" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg>
       <span class="lbl">Due</span><span class="chip" id="chipDue" hidden></span>
     </button>
@@ -54,26 +73,20 @@
   <header class="dash-head">
     <div>
       <p id="today" class="muted"></p>
-      <h1 id="title">Due</h1>
+      <h1 id="title">Home</h1>
     </div>
-    <button class="mode-btn" id="modeBtn" type="button" aria-label="Switch to dark mode">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <mask id="moonCut"><rect x="-4" y="-4" width="32" height="32" fill="#fff"/><circle class="cut" r="7" fill="#000"/></mask>
-        <circle class="core" cx="12" cy="12" mask="url(#moonCut)"/>
-        <g class="rays">
-          <line x1="12" y1="1.5" x2="12" y2="3.5"/><line x1="12" y1="20.5" x2="12" y2="22.5"/>
-          <line x1="1.5" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22.5" y2="12"/>
-          <line x1="4.6" y1="4.6" x2="6" y2="6"/><line x1="18" y1="18" x2="19.4" y2="19.4"/>
-          <line x1="4.6" y1="19.4" x2="6" y2="18"/><line x1="18" y1="6" x2="19.4" y2="4.6"/>
-        </g>
-      </svg>
-    </button>
+
   </header>
 
   <p class="banner" id="banner" role="status" hidden></p>
 
+  <!-- Home -->
+  <section class="home" role="tabpanel" id="p-home" aria-labelledby="tab-home">
+    <div class="bento" id="bento"></div>
+  </section>
+
   <!-- Due -->
-  <section class="panel" role="tabpanel" id="p-due" aria-labelledby="tab-due">
+  <section class="panel glass" role="tabpanel" id="p-due" aria-labelledby="tab-due" hidden>
     <div class="next" id="next" hidden>
       <p class="next-label">Next due</p>
       <p class="count" id="nextCount"></p>
@@ -86,7 +99,7 @@
   </section>
 
   <!-- Week -->
-  <section class="panel" role="tabpanel" id="p-week" aria-labelledby="tab-week" hidden>
+  <section class="panel glass" role="tabpanel" id="p-week" aria-labelledby="tab-week" hidden>
     <div class="week-bar">
       <div class="seg" role="group" aria-label="Change week">
         <button type="button" id="wkPrev" aria-label="Previous week">‹</button>
@@ -101,14 +114,14 @@
   </section>
 
   <!-- Morning -->
-  <section class="panel" role="tabpanel" id="p-morning" aria-labelledby="tab-morning" hidden>
+  <section class="panel glass" role="tabpanel" id="p-morning" aria-labelledby="tab-morning" hidden>
     <div id="morningBody"></div>
     <p class="empty" id="morningEmpty" hidden>The morning brief is set up but paused until next semester. When it runs, it's texted to you each morning and the school part appears here.</p>
     <p class="stamp" id="morningStamp"></p>
   </section>
 
   <!-- Reading -->
-  <section class="panel" role="tabpanel" id="p-reading" aria-labelledby="tab-reading" hidden>
+  <section class="panel glass" role="tabpanel" id="p-reading" aria-labelledby="tab-reading" hidden>
     <div class="filters" role="group" aria-label="Filter reading">
       <button type="button" data-f="all" aria-pressed="true">All</button>
       <button type="button" data-f="brief" aria-pressed="false">Weekly brief</button>
@@ -119,14 +132,14 @@
   </section>
 
   <!-- Courses -->
-  <section class="panel" role="tabpanel" id="p-courses" aria-labelledby="tab-courses" hidden>
+  <section class="panel glass" role="tabpanel" id="p-courses" aria-labelledby="tab-courses" hidden>
     <div class="courses" id="courses"></div>
     <p class="empty" id="coursesEmpty" hidden>No courses yet. Text the assistant "summarize week 5 of MATH 2405H" and it reads the file from your Drive folder "VT Courses" and adds it here.</p>
     <p class="stamp" id="coursesStamp"></p>
   </section>
 
   <!-- Grades -->
-  <section class="panel" role="tabpanel" id="p-grades" aria-labelledby="tab-grades" hidden>
+  <section class="panel glass" role="tabpanel" id="p-grades" aria-labelledby="tab-grades" hidden>
     <div class="grades-bar">
       <p class="muted small">Goal for each course</p>
       <div class="seg" role="group" aria-label="Grade goal" id="goalSeg">
@@ -141,7 +154,7 @@
   </section>
 
   <!-- Texts -->
-  <section class="panel" role="tabpanel" id="p-texts" aria-labelledby="tab-texts" hidden>
+  <section class="panel glass" role="tabpanel" id="p-texts" aria-labelledby="tab-texts" hidden>
     <div class="texts-bar">
       <p class="muted small">Your recent texts with the assistant</p>
       <button class="btn btn-quiet btn-sm" type="button" id="textsReload">Refresh</button>
@@ -151,7 +164,7 @@
   </section>
 
   <!-- System -->
-  <section class="panel" role="tabpanel" id="p-system" aria-labelledby="tab-system" hidden>
+  <section class="panel glass" role="tabpanel" id="p-system" aria-labelledby="tab-system" hidden>
     <div class="sys">
       <div class="sys-card">
         <p class="k">Automations</p>
