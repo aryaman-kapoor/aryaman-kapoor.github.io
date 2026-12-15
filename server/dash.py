@@ -186,9 +186,10 @@ def _send_code(code):
     ident = cfg("INKBOX_IDENTITY_ID", DEFAULT_IDENTITY)
     number = cfg("ALLOWED_NUMBER")
     err = None
-    for to in ([number], number):  # the docs show a list; fall back to a bare string
+    # The send field is "recipient" (a phone number string) in Inkbox's tool schema; older docs said "to".
+    for field, value in (("recipient", number), ("to", [number]), ("to", number)):
         try:
-            _inkbox("POST", "/imessage/messages", {"agent_identity_id": ident, "to": to, "text": text})
+            _inkbox("POST", "/imessage/messages", {"agent_identity_id": ident, field: value, "text": text})
             return None
         except urllib.error.HTTPError as e:
             detail = e.read()[:200].decode("utf-8", "replace").replace(code, "******")
