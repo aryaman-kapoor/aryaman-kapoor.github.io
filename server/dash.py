@@ -187,9 +187,15 @@ def _send_code(code):
     number = cfg("ALLOWED_NUMBER")
     err = None
     # The send field is "recipient" (a phone number string) in Inkbox's tool schema; older docs said "to".
-    for field, value in (("recipient", number), ("to", [number]), ("to", number)):
+    # An identity-scoped key rejects agent_identity_id; an admin key needs it. Try without first.
+    attempts = [(f, v, with_id) for with_id in (False, True)
+                for f, v in (("recipient", number), ("to", [number]), ("to", number))]
+    for field, value, with_id in attempts:
+        body = {field: value, "text": text}
+        if with_id:
+            body["agent_identity_id"] = ident
         try:
-            _inkbox("POST", "/imessage/messages", {"agent_identity_id": ident, field: value, "text": text})
+            _inkbox("POST", "/imessage/messages", body)
             return None
         except urllib.error.HTTPError as e:
             detail = e.read()[:200].decode("utf-8", "replace").replace(code, "******")
@@ -426,14 +432,21 @@ def api_textlog():
         return jsonify(error="Text log isn't connected yet."), 503
     ident = cfg("INKBOX_IDENTITY_ID", DEFAULT_IDENTITY)
     try:
-        convs = _items(_inkbox("GET", "/imessage/conversations",
-                               params={"agent_identity_id": ident, "participants": cfg("ALLOWED_NUMBER")}),
-                       "conversations")
+        try:
+            convs = _items(_inkbox("GET", "/imessage/conversations",
+                                   params={"participants": cfg("ALLOWED_NUMBER")}), "conversations")
+            idp = None
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 403, 422):
+                raise
+            idp = {"agent_identity_id": ident}
+            convs = _items(_inkbox("GET", "/imessage/conversations",
+                                   params={**idp, "participants": cfg("ALLOWED_NUMBER")}), "conversations")
         if not convs:
             return jsonify(messages=[])
         cid = convs[0].get("id") or convs[0].get("conversation_id")
         conv = _inkbox("GET", f"/imessage/conversations/{urllib.parse.quote(str(cid))}",
-                       params={"agent_identity_id": ident})
+                       params=idp)
         raw = _items(conv.get("conversation", conv) if isinstance(conv, dict) else conv, "messages")
         if not raw and isinstance(conv, dict):
             raw = _items(conv, "messages")
