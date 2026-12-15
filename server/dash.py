@@ -198,8 +198,9 @@ def _send_code(code):
             _inkbox("POST", "/imessage/messages", body)
             return None
         except urllib.error.HTTPError as e:
-            detail = e.read()[:200].decode("utf-8", "replace").replace(code, "******")
-            err = f"HTTP {e.code} {detail}"
+            detail = e.read()[:110].decode("utf-8", "replace").replace(code, "******")
+            one = f"[{field}{'+id' if with_id else ''}] HTTP {e.code} {detail}"
+            err = f"{err} | {one}" if err else one
             if e.code not in (400, 422):
                 break
         except Exception as e:  # network error
@@ -313,7 +314,7 @@ def api_login():
         stats["send_errors"] += 1
         stats["last_send_error"] = err
         log.warning("code text failed: %s", err)
-        return jsonify(error="Couldn't text the code. Try again in a minute. (Detail: %s)" % err[:160]), 502
+        return jsonify(error="Couldn't text the code. Try again in a minute. (Detail: %s)" % err[:420]), 502
     stats["code_sent"] += 1
     cid = secrets.token_urlsafe(16)
     with _lock:
