@@ -1,0 +1,15 @@
+# Keeps the free Render service awake during waking hours (9 AM-11 PM Eastern)
+# so the first text after a quiet stretch isn't stuck behind a ~1 minute cold start.
+# Set the repo variable HOOK_URL (Settings > Secrets and variables > Actions > Variables)
+# to the service's base URL, e.g. https://aman-assistant-hook.onrender.com
+name: Keep webhook server awake
+on:
+  schedule:
+    - cron: "*/10 0-4,14-23 * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HOOK_URL != '' }}
+    steps:
+      - run: curl -fsS --max-time 90 "${{ vars.HOOK_URL }}/healthz" || true

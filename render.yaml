@@ -1,0 +1,25 @@
+# Render Blueprint: one free web service that turns incoming-text webhooks
+# into a run of the "Text the assistant" scheduled task.
+services:
+  - type: web
+    name: aman-assistant-hook
+    runtime: python
+    plan: free
+    rootDir: server
+    buildCommand: pip install -r requirements.txt
+    # One worker so the debounce timer is shared by every request.
+    startCommand: gunicorn -w 1 --threads 4 -b 0.0.0.0:$PORT app:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: ALLOWED_NUMBER
+        value: "+15516899298"
+      - key: WEBHOOK_PATH_SECRET      # becomes part of the webhook URL
+        generateValue: true
+      - key: ROUTINE_FIRE_URL         # copy from the task's API trigger
+        sync: false
+      - key: ROUTINE_FIRE_TOKEN       # copy from the task's API trigger (shown once)
+        sync: false
+      - key: WEBHOOK_SIGNING_SECRET   # optional: Inkbox's signing secret, if it gives one
+        sync: false
