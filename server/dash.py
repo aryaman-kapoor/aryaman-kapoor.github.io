@@ -186,20 +186,17 @@ def _send_code(code):
     ident = cfg("INKBOX_IDENTITY_ID", DEFAULT_IDENTITY)
     number = cfg("ALLOWED_NUMBER")
     err = None
-    # The send field is "recipient" (a phone number string) in Inkbox's tool schema; older docs said "to".
-    # An identity-scoped key rejects agent_identity_id; an admin key needs it. Try without first.
-    attempts = [(f, v, with_id) for with_id in (False, True)
-                for f, v in (("recipient", number), ("to", [number]), ("to", number))]
-    for field, value, with_id in attempts:
-        body = {field: value, "text": text}
-        if with_id:
-            body["agent_identity_id"] = ident
+    # Inkbox: body is {"to": "+1...", "text": "..."}; the identity goes in the query string
+    # (admin keys need it, an identity-scoped key may pass its own).
+    attempts = [(number, True), ([number], True), (number, False)]
+    for to, with_id in attempts:
         try:
-            _inkbox("POST", "/imessage/messages", body)
+            _inkbox("POST", "/imessage/messages", {"to": to, "text": text},
+                    params={"agent_identity_id": ident} if with_id else None)
             return None
         except urllib.error.HTTPError as e:
             detail = e.read()[:110].decode("utf-8", "replace").replace(code, "******")
-            one = f"[{field}{'+id' if with_id else ''}] HTTP {e.code} {detail}"
+            one = f"[{'list' if isinstance(to, list) else 'str'}{'+id' if with_id else ''}] HTTP {e.code} {detail}"
             err = f"{err} | {one}" if err else one
             if e.code not in (400, 422):
                 break
