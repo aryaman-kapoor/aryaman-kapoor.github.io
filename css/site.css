@@ -48,12 +48,12 @@ img{ display:block; max-width:100%; }
 .brand{ display:flex; align-items:center; gap:18px; margin-right:auto; }
 .logo{ display:flex; align-items:center; color:inherit; text-decoration:none; border-radius:8px; }
 .wordmark{ height:26px; width:auto; display:block; }
-/* logo slot: wordmark and a short greeting share it and flip between each other */
-.logo{ display:grid; perspective:400px; }
-.logo-face, .greet-face{ grid-area:1 / 1; display:flex; align-items:center; transition:transform .55s var(--ease), opacity .35s; backface-visibility:hidden; }
-.greet-face{ font-size:15px; font-weight:500; letter-spacing:.01em; color:rgba(244,238,234,.75); white-space:nowrap; transform:rotateX(90deg); opacity:0; }
-.logo.greeting .logo-face{ transform:rotateX(-90deg); opacity:0; }
-.logo.greeting .greet-face{ transform:none; opacity:1; }
+/* logo slot works like a dial: the wordmark and greetings slide up through it */
+.logo{ display:grid; clip-path:inset(-2px -100vw -2px -4px); }
+.logo-face, .greet-face{ grid-area:1 / 1; display:flex; align-items:center; transform:translateY(100%); opacity:0; transition:transform .45s cubic-bezier(.3,.7,.2,1), opacity .3s; }
+.logo-face.on, .greet-face.on{ transform:none; opacity:1; }
+.logo-face.off, .greet-face.off{ transform:translateY(-100%); opacity:0; }
+.greet-face{ font-size:15px; font-weight:500; letter-spacing:.01em; color:rgba(244,238,234,.75); white-space:nowrap; }
 .nav.solid .greet-face{ color:var(--muted); }
 .nav ul{ display:flex; align-items:center; gap:2px; list-style:none; margin:0; padding:0; }
 .nav ul li + li::before{ content:"/"; opacity:.35; margin:0 2px; }
