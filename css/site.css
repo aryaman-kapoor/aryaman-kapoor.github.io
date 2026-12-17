@@ -140,6 +140,7 @@ img{ display:block; max-width:100%; }
 .tools li{ display:flex; align-items:center; margin-right:40px; opacity:.92; transition:opacity .2s, transform .2s; }
 .tools li:hover{ opacity:1; transform:translateY(-2px); }
 .tools img{ width:28px; height:28px; display:block; }
+.tools img.wide{ width:66px; height:auto; }
 .tools .word{ font-weight:800; font-size:15px; letter-spacing:.04em; color:#E16737; }
 .sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 @keyframes toolsDrift{ to{ transform:translateX(-50%); } }
