@@ -1,24 +1,18 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aryaman Kapoor</title>
-<meta name="claude:search" content="A personal portfolio website for a university math student. A full-screen night-skyline portrait hero with a giant uppercase headline, a Devanagari wordmark logo, two buttons and a drifting strip of tool logos, then a machine learning research case study, an experience timeline and a contact list. Dark by default with burnt-orange accents and an animated light and dark mode switch. A footer link leads to a private workspace sign-in page.">
+<meta name="claude:search" content="A personal portfolio website for a university math student. A full-screen night-skyline portrait hero with a giant uppercase headline, a Devanagari wordmark logo, two buttons and a drifting strip of tool logos, then an About section, a machine learning research case study, experience cards that spin open, a skills list and a contact list. Dark only: the page starts black and warms to burgundy as you scroll, with burnt-orange accents and content that lifts in on scroll. A footer link leads to a private workspace sign-in page.">
 <meta name="description" content="Aryaman Kapoor studies math and CMDA at Virginia Tech and does machine learning research on hate speech and sarcasm.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/hero.webp" as="image" type="image/webp" media="(min-width:761px)">
-<link rel="stylesheet" href="css/site.css?v=1797495220">
-<script>
-  (function () {
-    var m; try { m = localStorage.getItem('mode'); } catch (e) {}
-    if (m !== 'light') m = 'dark';
-    document.documentElement.dataset.mode = m;
-  })();
-</script>
+<link rel="stylesheet" href="css/site.css?v=1797497321">
 </head>
 <body>
+<div class="bg-dark" id="bgDark" aria-hidden="true"></div>
 <a class="skip" href="#main">Skip to content</a>
 
 <nav class="nav" id="nav" aria-label="Main">
@@ -27,23 +21,13 @@
     <span class="greet" id="greet">Good evening!</span>
   </div>
   <ul>
+    <li><a href="#about">About</a></li>
     <li><a href="#research">Research</a></li>
     <li><a href="#experience">Experience</a></li>
+    <li><a href="#skills">Skills</a></li>
     <li><a href="#contact">Contact</a></li>
   </ul>
   <a class="talk" href="#contact">Let's talk!</a>
-  <button class="mode-btn" id="modeBtn" type="button" aria-label="Switch to dark mode">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <mask id="moonCut"><rect x="-4" y="-4" width="32" height="32" fill="#fff"/><circle class="cut" r="7" fill="#000"/></mask>
-      <circle class="core" cx="12" cy="12" mask="url(#moonCut)"/>
-      <g class="rays">
-        <line x1="12" y1="1.5" x2="12" y2="3.5"/><line x1="12" y1="20.5" x2="12" y2="22.5"/>
-        <line x1="1.5" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22.5" y2="12"/>
-        <line x1="4.6" y1="4.6" x2="6" y2="6"/><line x1="18" y1="18" x2="19.4" y2="19.4"/>
-        <line x1="4.6" y1="19.4" x2="6" y2="18"/><line x1="18" y1="6" x2="19.4" y2="4.6"/>
-      </g>
-    </svg>
-  </button>
 </nav>
 
 <main id="main">
@@ -67,10 +51,20 @@
     <p class="hero-bio">Applied Computational Mathematics and CMDA at Virginia Tech, with a CS minor.</p>
   </header>
 
+  <section class="block about" id="about" aria-labelledby="about-h">
+    <div class="wrap about-grid">
+      <figure class="about-photo reveal"><picture><source srcset="assets/about.webp" type="image/webp"><img src="assets/about.jpg" width="1000" height="1250" alt="Aryaman Kapoor sitting in an armchair in a dark blazer and striped shirt" loading="lazy"></picture></figure>
+      <div class="about-copy">
+        <h2 class="title reveal" id="about-h">About<span class="dot">.</span></h2>
+        <p class="about-text reveal">I grew up in Jersey City, with the Manhattan skyline across the river, and now study Applied Computational Mathematics and CMDA at Virginia Tech, with a CS minor. I like math most when it has to survive real, messy data, which is what pulled me into machine learning research. I haven't decided whether I want to start a company or join one, so I'm building the skills for both. Outside class I've played guitar for about six years, mostly improvising at jam sessions, and I like taking hardware apart to see how it works.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="block" id="research" aria-labelledby="research-h">
     <div class="wrap">
-      <h2 class="title" id="research-h">Research</h2>
-      <details class="study" id="study">
+      <h2 class="title reveal" id="research-h">Research<span class="dot">.</span></h2>
+      <details class="study reveal" id="study">
         <summary>
           <span class="sum-text">
             <span class="sum-title">Catching hate speech when the data is lopsided and the tone is sarcastic</span>
@@ -103,19 +97,48 @@
 
   <section class="block" id="experience" aria-labelledby="experience-h">
     <div class="wrap">
-      <h2 class="title" id="experience-h">Experience</h2>
-      <ol class="timeline" reversed>
-        <li><span class="when">2026 to now</span><div><h3>Virginia Tech</h3><p>Math and CMDA, CS minor. Coursework in honors linear algebra and differential equations, and data structures in Java.</p></div></li>
-        <li><span class="when">Ongoing</span><div><h3>Hate-speech and sarcasm research</h3><p>Independent machine learning research on class imbalance and sarcasm, now continuing as ModalityShift.</p></div></li>
-      </ol>
+      <h2 class="title reveal" id="experience-h">Experience<span class="dot">.</span></h2>
+      <ul class="cards">
+        <li class="card reveal">
+          <button class="card-flip" type="button" aria-label="Show details for Private assistant dashboard"></button>
+          <div class="card-inner">
+            <div class="face front"><picture><source srcset="assets/card-dash.webp" type="image/webp"><img src="assets/card-dash.jpg" width="1000" height="1250" alt="The private dashboard home screen, shown with sample data" loading="lazy"></picture><div class="cap"><span class="when">2026, personal project</span><h3>Private assistant dashboard</h3></div><span class="hint" aria-hidden="true">Click for more</span></div>
+            <div class="face back"><span class="when">2026, personal project</span><h3>Private assistant dashboard</h3><p>A sign-in-only dashboard that keeps my semester in one place: deadlines, calendar, grades, course notes and newsletter summaries. I can text an assistant by iMessage to add a deadline or ask a question, and scheduled AI tasks keep everything up to date.</p><ul class="chips"><li>Python</li><li>Flask</li><li>JavaScript</li><li>Claude</li><li>Render</li></ul></div>
+          </div>
+        </li>
+        <li class="card reveal">
+          <button class="card-flip" type="button" aria-label="Show details for Hate-speech and sarcasm research"></button>
+          <div class="card-inner">
+            <div class="face front"><picture><source srcset="assets/card-research.webp" type="image/webp"><img src="assets/card-research.jpg" width="1000" height="1250" alt="A grid of dots where only a few are highlighted orange, showing how rare hateful posts are" loading="lazy"></picture><div class="cap"><span class="when">Ongoing</span><h3>Hate-speech and sarcasm research</h3></div><span class="hint" aria-hidden="true">Click for more</span></div>
+            <div class="face back"><span class="when">Ongoing</span><h3>Hate-speech and sarcasm research</h3><p>Independent machine learning research on catching hate speech when hateful posts are rare and sarcasm hides the meaning. I compared BERT, XGBoost, CNN, LSTM and VGG16 models across three datasets and reached 0.87 F1 on sarcastic posts. Now continuing as ModalityShift.</p><ul class="chips"><li>PyTorch</li><li>TensorFlow</li><li>Hugging Face</li><li>scikit-learn</li></ul></div>
+          </div>
+        </li>
+        <li class="card reveal">
+          <button class="card-flip" type="button" aria-label="Show details for Virginia Tech"></button>
+          <div class="card-inner">
+            <div class="face front"><picture><source srcset="assets/card-vt.webp" type="image/webp"><img src="assets/card-vt.jpg" width="1000" height="1250" alt="An orange spiral phase portrait from a differential equation" loading="lazy"></picture><div class="cap"><span class="when">2026 to now</span><h3>Virginia Tech</h3></div><span class="hint" aria-hidden="true">Click for more</span></div>
+            <div class="face back"><span class="when">2026 to now</span><h3>Virginia Tech</h3><p>Applied Computational Mathematics and CMDA, with a CS minor. Honors linear algebra and differential equations, and data structures in Java, where I built a lost-and-found app, a roommate chore planner and a food-truck ordering queue.</p><ul class="chips"><li>Linear algebra</li><li>ODEs</li><li>Java</li></ul></div>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block" id="skills" aria-labelledby="skills-h">
+    <div class="wrap">
+      <h2 class="title reveal" id="skills-h">Skills<span class="dot">.</span></h2>
+      <div class="skills"><div class="skill-group reveal"><h3>Math</h3><ul><li><span class="nodot" aria-hidden="true"></span>Linear algebra</li><li><span class="nodot" aria-hidden="true"></span>Differential equations</li><li><span class="nodot" aria-hidden="true"></span>Calculus</li><li><span class="nodot" aria-hidden="true"></span>Model evaluation</li></ul></div><div class="skill-group reveal"><h3>Machine learning</h3><ul><li><img src="assets/tools/huggingface.svg" alt="" width="20" height="20" loading="lazy">Transformers (BERT)</li><li><span class="nodot" aria-hidden="true"></span>Gradient boosting (XGBoost)</li><li><span class="nodot" aria-hidden="true"></span>CNNs and LSTMs</li><li><span class="nodot" aria-hidden="true"></span>Class imbalance</li></ul></div><div class="skill-group reveal"><h3>Programming</h3><ul><li><img src="assets/tools/python.svg" alt="" width="20" height="20" loading="lazy">Python</li><li><img src="assets/tools/java.svg" alt="" width="20" height="20" loading="lazy">Java</li><li><img src="assets/tools/javascript.svg" alt="" width="20" height="20" loading="lazy">JavaScript</li><li><img src="assets/tools/html5.svg" alt="" width="20" height="20" loading="lazy">HTML and CSS</li><li><span class="nodot" aria-hidden="true"></span>MATLAB</li><li><span class="nodot" aria-hidden="true"></span>LaTeX</li></ul></div><div class="skill-group reveal"><h3>Tools</h3><ul><li><img src="assets/tools/pytorch.svg" alt="" width="20" height="20" loading="lazy">PyTorch</li><li><img src="assets/tools/tensorflow.svg" alt="" width="20" height="20" loading="lazy">TensorFlow and Keras</li><li><img src="assets/tools/scikitlearn.svg" alt="" width="20" height="20" loading="lazy">scikit-learn</li><li><img src="assets/tools/numpy.svg" alt="" width="20" height="20" loading="lazy">NumPy and pandas</li><li><img src="assets/tools/jupyter.svg" alt="" width="20" height="20" loading="lazy">Jupyter</li><li><img src="assets/tools/git.svg" alt="" width="20" height="20" loading="lazy">Git and GitHub</li></ul></div></div>
     </div>
   </section>
 
   <section class="block" id="contact" aria-labelledby="contact-h">
     <div class="wrap">
-      <h2 class="title" id="contact-h">Contact</h2>
+      <div class="contact-grid">
+      <figure class="contact-photo reveal"><picture><source srcset="assets/contact.webp" type="image/webp"><img src="assets/contact.jpg" width="1080" height="1350" alt="Aryaman Kapoor in a dark coat looking to the side under a park gazebo" loading="lazy"></picture></figure>
       <div>
-        <ul class="links">
+      <h2 class="title reveal" id="contact-h">Contact<span class="dot">.</span></h2>
+      <p class="contact-intro reveal">Email is the fastest way to reach me.</p>
+        <ul class="links reveal">
           <li>
             <span class="k">Email <span class="pref">(preferred)</span></span>
             <a class="v" href="mailto:aryaman.kapoor14@gmail.com">aryaman.kapoor14@gmail.com</a>
@@ -133,9 +156,18 @@
           </li>
         </ul>
       </div>
+      </div>
     </div>
   </section>
 </main>
+
+<div class="card-modal" id="cardModal" hidden>
+  <div class="card-scrim" data-close></div>
+  <div class="card-stage" role="dialog" aria-modal="true" aria-labelledby="cardModalTitle">
+    <div class="big-card"><div class="big-inner"></div></div>
+    <button class="card-close" type="button" data-close aria-label="Close">&times;</button>
+  </div>
+</div>
 
 <footer class="site-footer">
   <div class="wrap">
@@ -147,13 +179,24 @@
   </div>
 </footer>
 
-<script src="js/theme.js"></script>
 <script>
   (() => {
     const h = new Date().getHours();
     document.getElementById('greet').textContent = h < 5 ? 'Good evening!' : h < 12 ? 'Good morning!' : h < 17 ? 'Good afternoon!' : 'Good evening!';
-    const nav = document.getElementById('nav'), hero = document.getElementById('top');
-    new IntersectionObserver(([e]) => nav.classList.toggle('solid', !e.isIntersecting), { rootMargin: '-80px 0px 0px 0px' }).observe(hero);
+    // One scroll listener, at most one update per frame: glass top bar + black fading to burgundy
+    const nav = document.getElementById('nav'), dark = document.getElementById('bgDark');
+    let ticking = false, lastT = -1, maxScroll = 1;
+    const measure = () => { maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight); };
+    const update = () => {
+      ticking = false;
+      nav.classList.toggle('solid', scrollY > 40);
+      const t = Math.min(1, scrollY / maxScroll);
+      if (t !== lastT) { dark.style.opacity = 1 - t; lastT = t; }
+    };
+    addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    addEventListener('resize', () => { measure(); update(); });
+    addEventListener('load', () => { measure(); update(); });
+    measure(); update();
   })();
 </script>
 <script>
@@ -163,6 +206,59 @@
     document.querySelectorAll('a[href="#research"]').forEach(a => a.addEventListener('click', openStudy));
     if (location.hash === '#research') openStudy();
 
+    // Experience cards: spin into the middle of the screen
+    const modal = document.getElementById('cardModal'), big = modal.querySelector('.big-card'), bigInner = modal.querySelector('.big-inner');
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let openCard = null, busy = false;
+    const geometry = card => {
+      const r = card.getBoundingClientRect(), b = big.getBoundingClientRect();
+      return { dx: (r.left + r.width / 2) - (b.left + b.width / 2), dy: (r.top + r.height / 2) - (b.top + b.height / 2), s: r.width / b.width };
+    };
+    const openFrom = card => {
+      if (busy) return; busy = true; openCard = card;
+      const inner = card.querySelector('.card-inner').cloneNode(true);
+      bigInner.replaceChildren(...inner.children);
+      bigInner.querySelector('.back h3').id = 'cardModalTitle';
+      modal.hidden = false; document.body.classList.add('modal-open');
+      const g = geometry(card); card.classList.add('lifted');
+      const scrim = modal.querySelector('.card-scrim');
+      if (reduceMotion) { scrim.style.opacity = 1; big.style.transform = 'rotateY(180deg)'; busy = false; modal.querySelector('.card-close').focus(); return; }
+      scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: 'forwards', easing: 'ease-out' });
+      const a = big.animate([
+        { transform: `translate(${g.dx}px, ${g.dy}px) scale(${g.s}) rotateY(0deg)` },
+        { transform: 'translate(0, 0) scale(1) rotateY(180deg)' }
+      ], { duration: 900, easing: 'cubic-bezier(.22,.8,.18,1)', fill: 'forwards' });
+      a.onfinish = () => { busy = false; modal.querySelector('.card-close').focus(); };
+    };
+    const close = () => {
+      if (busy || modal.hidden) return; busy = true;
+      const card = openCard, scrim = modal.querySelector('.card-scrim');
+      const done = () => { modal.hidden = true; document.body.classList.remove('modal-open'); card.classList.remove('lifted'); big.getAnimations().forEach(x => x.cancel()); scrim.getAnimations().forEach(x => x.cancel()); big.style.transform = ''; scrim.style.opacity = ''; busy = false; card.querySelector('.card-flip').focus({ preventScroll: true }); };
+      if (reduceMotion) { done(); return; }
+      const g = geometry(card);
+      scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, fill: 'forwards' });
+      big.animate([
+        { transform: 'translate(0, 0) scale(1) rotateY(180deg)' },
+        { transform: `translate(${g.dx}px, ${g.dy}px) scale(${g.s}) rotateY(0deg)` }
+      ], { duration: 750, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = done;
+    };
+    document.querySelectorAll('.card-flip').forEach(btn => btn.addEventListener('click', () => openFrom(btn.closest('.card'))));
+    modal.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', close));
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+    // Reveal content as it scrolls into view
+    if (!reduceMotion && 'IntersectionObserver' in window) {
+      document.documentElement.classList.add('reveal-on');
+      const io = new IntersectionObserver(entries => entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('in'); io.unobserve(e.target);
+      }), { rootMargin: '0px 0px -8% 0px', threshold: .12 });
+      document.querySelectorAll('.reveal').forEach((el, i) => {
+        const sib = el.parentElement ? [...el.parentElement.children].filter(x => x.classList.contains('reveal')) : [];
+        const k = sib.indexOf(el); if (k > 0) el.style.transitionDelay = (k * 90) + 'ms';
+        io.observe(el);
+      });
+    }
     const b = document.getElementById('copyEmail');
     b.addEventListener('click', async () => {
       try {

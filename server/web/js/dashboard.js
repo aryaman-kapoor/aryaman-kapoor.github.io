@@ -382,11 +382,12 @@
   // ---------- Texts ----------
   let textCache = null, textFailed = false;
   const fetchTexts = async () => { const r = await get('/api/textlog'); textFailed = !r.ok; textCache = r.ok ? arr(r.messages) : []; return r; };
-  const loadTexts = async () => {
+  // Opening the tab reuses the texts already fetched for Home; the reload button fetches fresh.
+  const loadTexts = async fresh => {
     textsLoaded = true;
     const box = $('bubbles'); box.replaceChildren();
     $('textsEmpty').hidden = true;
-    const r = await fetchTexts();
+    const r = (!fresh && textCache && !textFailed) ? { ok: true, messages: textCache } : await fetchTexts();
     if (!r.ok) { $('textsEmpty').hidden = false; $('textsEmpty').textContent = r.error || "Couldn't load texts."; textsLoaded = false; return; }
     const msgs = arr(r.messages);
     if (!msgs.length) { $('textsEmpty').hidden = false; $('textsEmpty').textContent = 'No texts yet.'; return; }
@@ -397,7 +398,7 @@
       box.append(b);
     });
   };
-  $('textsReload').addEventListener('click', loadTexts);
+  $('textsReload').addEventListener('click', () => loadTexts(true));
 
   // ---------- System ----------
   const renderSystem = (control, usage) => {

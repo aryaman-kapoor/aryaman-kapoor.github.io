@@ -59,6 +59,7 @@ _all_fails = []
 _sends = []
 _challenges = {}
 _cache = {}
+_textlog_params = None   # set once we learn this Inkbox key needs agent_identity_id
 stats = {"logins": 0, "code_sent": 0, "send_errors": 0, "last_send_error": None, "blocked": 0}
 
 
@@ -183,27 +184,16 @@ def _send_code(code):
     """Text the code to the owner. Returns None on success or a short error."""
     text = (f"Dashboard sign-in code: {code}. It works for 5 minutes. "
             "If you didn't ask for it, ignore this and text 'pause everything'.")
-    ident = cfg("INKBOX_IDENTITY_ID", DEFAULT_IDENTITY)
-    number = cfg("ALLOWED_NUMBER")
-    err = None
-    # Inkbox: body is {"to": "+1...", "text": "..."}; the identity goes in the query string
-    # (admin keys need it, an identity-scoped key may pass its own).
-    attempts = [(number, True), ([number], True), (number, False)]
-    for to, with_id in attempts:
-        try:
-            _inkbox("POST", "/imessage/messages", {"to": to, "text": text},
-                    params={"agent_identity_id": ident} if with_id else None)
-            return None
-        except urllib.error.HTTPError as e:
-            detail = e.read()[:110].decode("utf-8", "replace").replace(code, "******")
-            one = f"[{'list' if isinstance(to, list) else 'str'}{'+id' if with_id else ''}] HTTP {e.code} {detail}"
-            err = f"{err} | {one}" if err else one
-            if e.code not in (400, 422):
-                break
-        except Exception as e:  # network error
-            err = str(e).replace(code, "******")[:200]
-            break
-    return err
+    try:
+        # Inkbox: body is {"to", "text"}; the identity goes in the query string.
+        _inkbox("POST", "/imessage/messages", {"to": cfg("ALLOWED_NUMBER"), "text": text},
+                params={"agent_identity_id": cfg("INKBOX_IDENTITY_ID", DEFAULT_IDENTITY)})
+        return None
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:160].decode("utf-8", "replace").replace(code, "******")
+        return f"HTTP {e.code} {detail}"
+    except Exception as e:  # network error
+        return str(e).replace(code, "******")[:200]
 
 
 def _items(obj, *keys):
@@ -268,7 +258,8 @@ def dashboard_page():
 
 @bp.get("/<any(css,js,fonts,assets):folder>/<path:name>")
 def static_files(folder, name):
-    return send_from_directory(os.path.join(WEB, folder), name, max_age=0)
+    # Pages link CSS and JS with ?v=<version>, so those copies never go stale; anything else is re-checked.
+    return send_from_directory(os.path.join(WEB, folder), name, max_age=31536000 if request.args.get("v") else 0)
 
 
 # ---------- auth API ----------
@@ -428,18 +419,19 @@ def api_textlog():
         return _need_login()
     if not cfg("INKBOX_API_KEY"):
         return jsonify(error="Text log isn't connected yet."), 503
-    ident = cfg("INKBOX_IDENTITY_ID", DEFAULT_IDENTITY)
+    global _textlog_params
     try:
         try:
+            idp = _textlog_params
             convs = _items(_inkbox("GET", "/imessage/conversations",
-                                   params={"participants": cfg("ALLOWED_NUMBER")}), "conversations")
-            idp = None
+                                   params={**(idp or {}), "participants": cfg("ALLOWED_NUMBER")}), "conversations")
         except urllib.error.HTTPError as e:
-            if e.code not in (400, 403, 422):
+            if _textlog_params is not None or e.code not in (400, 403, 422):
                 raise
-            idp = {"agent_identity_id": ident}
+            idp = {"agent_identity_id": cfg("INKBOX_IDENTITY_ID", DEFAULT_IDENTITY)}
             convs = _items(_inkbox("GET", "/imessage/conversations",
                                    params={**idp, "participants": cfg("ALLOWED_NUMBER")}), "conversations")
+            _textlog_params = idp
         if not convs:
             return jsonify(messages=[])
         cid = convs[0].get("id") or convs[0].get("conversation_id")
