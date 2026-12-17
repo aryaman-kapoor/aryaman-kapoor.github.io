@@ -45,6 +45,20 @@
     return r.data;
   };
 
+  // ---------- what you've seen (kept on this device) ----------
+  const seenStore = key => {
+    const read = () => { try { return new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch (e) { return new Set(); } };
+    return {
+      has: id => read().has(id),
+      add: ids => { try { const s = read(); ids.forEach(x => s.add(x)); localStorage.setItem(key, JSON.stringify([...s].slice(-300))); } catch (e) {} },
+    };
+  };
+  const tabSeen = seenStore('dash-seen-tab'), itemRead = seenStore('dash-read-item');
+  const isFresh = i => { const d = parseDate(i.date); return !isNaN(d) && Date.now() - d < 36 * 3600000; };
+  const unseenCount = () => feedItems.filter(i => isFresh(i) && !tabSeen.has(String(i.id))).length;
+  const updateChip = () => { const n = unseenCount(), chip = $('chipReading'); chip.textContent = n; chip.hidden = n === 0; };
+  const markReadingSeen = () => { tabSeen.add(feedItems.map(i => String(i.id))); updateChip(); };
+
   // ---------- tabs ----------
   const hour = new Date().getHours();
   const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -70,6 +84,7 @@
     document.title = name === 'home' ? 'Dashboard' : `${TITLES[name]} · Dashboard`;
     if (updateHash && location.hash !== '#' + name && !location.hash.startsWith('#item-')) history.replaceState(null, '', '#' + name);
     if (name === 'texts' && !textsLoaded) loadTexts();
+    if (name === 'reading') markReadingSeen();
   };
   tabs.forEach(t => t.addEventListener('click', () => select(t.dataset.tab)));
   document.querySelector('.tabs').addEventListener('keydown', e => {
@@ -209,8 +224,9 @@
       const d = parseDate(i.date);
       sum.append(el('span', 'src', i.kind === 'brief' ? 'Weekly AI and tech brief' : (i.source || 'Newsletter')));
       const ttl = el('span', 'ttl', i.title || 'Untitled');
-      if (!isNaN(d) && Date.now() - d < 36 * 3600000) ttl.append(el('span', 'new', 'New'));
+      if (isFresh(i) && !itemRead.has(String(i.id))) ttl.append(el('span', 'new', 'New'));
       sum.append(ttl);
+      det.addEventListener('toggle', () => { if (det.open) { itemRead.add([String(i.id)]); const tag = ttl.querySelector('.new'); if (tag) tag.remove(); } });
       sum.append(el('span', 'when', isNaN(d) ? '' : fmtDay(d)));
       det.append(sum);
       const body = el('div', 'body');
@@ -234,8 +250,7 @@
       det.append(body);
       feed.append(det);
     });
-    const fresh = feedItems.filter(i => { const d = parseDate(i.date); return !isNaN(d) && Date.now() - d < 36 * 3600000; }).length;
-    const chip = $('chipReading'); chip.textContent = fresh; chip.hidden = fresh === 0;
+    if (current === 'reading') markReadingSeen(); else updateChip();
     openFromHash();
   };
   document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
@@ -470,7 +485,7 @@
     // Reading
     const rd = tile('reading', 'Reading');
     if (feedItems.length) {
-      const fresh = feedItems.filter(i => { const d = parseDate(i.date); return !isNaN(d) && now - d < 36 * 3600000; }).length;
+      const fresh = unseenCount();
       rd.append(el('div', 'line', feedItems[0].title || 'Untitled'));
       rd.append(el('div', 'sub', fresh ? `${fresh} new` : (feedItems[0].kind === 'brief' ? 'Weekly brief' : (feedItems[0].source || 'Newsletter'))));
     } else rd.append(el('div', 'none', 'Newsletter summaries land here each evening.'));
