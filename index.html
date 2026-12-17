@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/hero.webp" as="image" type="image/webp" media="(min-width:761px)">
-<link rel="stylesheet" href="css/site.css?v=1797499829">
+<link rel="stylesheet" href="css/site.css?v=1797500628">
 </head>
 <body>
 <div class="bg-dark" id="bgDark" aria-hidden="true"></div>
@@ -183,22 +183,23 @@
       ['Bonjour', 'Bon après-midi', 'Bonsoir', 'fr'],
       ['早上好', '下午好', '晚上好', 'zh']
     ];
-    // Dial: logo (3 s), then each greeting slides up in turn (2 s each), then back to the logo
+    // Dial: logo (3.5 s), then each greeting slides up in turn (2.5 s each), then back to the logo
     const logo = document.getElementById('logo');
     const logoFace = logo.querySelector('.logo-face'), slots = logo.querySelectorAll('.greet-face');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       let cur = logoFace, i = -1, n = 0;
+      const dot = Object.assign(document.createElement('span'), { className: 'gdot', textContent: '.' });
       const show = el => {
         el.style.transition = 'none'; el.classList.remove('on', 'off'); void el.offsetWidth; el.style.transition = '';
         cur.classList.replace('on', 'off'); el.classList.add('on'); cur = el;
       };
       const step = () => {
-        if (++i === hello.length) { i = -1; show(logoFace); setTimeout(step, 3000); return; }
+        if (++i === hello.length) { i = -1; show(logoFace); setTimeout(step, 3500); return; }
         const el = slots[n++ % 2];
-        el.textContent = hello[i][part]; el.lang = hello[i][3];
-        show(el); setTimeout(step, 2000);
+        el.textContent = hello[i][part]; el.lang = hello[i][3]; el.append(dot.cloneNode(true));
+        show(el); setTimeout(step, 2500);
       };
-      setTimeout(step, 3000);
+      setTimeout(step, 3500);
     }
     // One scroll listener, at most one update per frame: glass top bar + black fading to burgundy
     const nav = document.getElementById('nav'), dark = document.getElementById('bgDark');
@@ -207,7 +208,7 @@
     const update = () => {
       ticking = false;
       nav.classList.toggle('solid', scrollY > 40);
-      const t = Math.min(1, scrollY / maxScroll);
+      const t = Math.max(0, Math.min(1, (scrollY - innerHeight * .6) / (maxScroll - innerHeight * .6)));
       if (t !== lastT) { dark.style.opacity = 1 - t; lastT = t; }
     };
     addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });

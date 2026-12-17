@@ -1,5 +1,6 @@
 /* ---------- Fonts (self-hosted) ---------- */
 @font-face{ font-family:"Bricolage Grotesque"; src:url("../fonts/bricolage.woff2") format("woff2"); font-weight:200 800; font-stretch:75% 100%; font-display:swap; }
+@font-face{ font-family:"Rozha Hi"; src:url("../fonts/rozha-hi.woff2") format("woff2"); font-display:swap; }
 @font-face{ font-family:"Newsreader"; src:url("../fonts/newsreader.woff2") format("woff2"); font-weight:200 800; font-display:swap; }
 
 /* ---------- Tokens: black fading to burgundy, burnt-orange accents ---------- */
@@ -8,7 +9,7 @@
   --serif:"Newsreader", ui-serif, Georgia, serif;
   --r-sm:10px; --r-md:18px; --r-lg:28px; --r-pill:999px;
   --ease:cubic-bezier(.2,.8,.2,1);
-  --black:#0E0A0C; --bg:#1E0B14; --surface:#2A1220; --ink:#F6EDEF; --muted:#BFA6B0; --line:#3A1C2A;
+  --black:#000; --bg:#1E0B14; --surface:#2A1220; --ink:#F6EDEF; --muted:#BFA6B0; --line:#3A1C2A;
   --accent:#E5751F; --on-accent:#170A10; --accent-2:#F2A65A;
   --glass:rgba(30,11,20,.6); --glass-edge:rgba(255,255,255,.14); --shadow:rgba(0,0,0,.6);
   color-scheme:dark;
@@ -50,11 +51,13 @@ img{ display:block; max-width:100%; }
 .wordmark{ height:26px; width:auto; display:block; }
 /* logo slot works like a dial: the wordmark and greetings slide up through it */
 .logo{ display:grid; clip-path:inset(-2px -100vw -2px -4px); }
-.logo-face, .greet-face{ grid-area:1 / 1; display:flex; align-items:center; transform:translateY(100%); opacity:0; transition:transform .45s cubic-bezier(.3,.7,.2,1), opacity .3s; }
-.logo-face.on, .greet-face.on{ transform:none; opacity:1; }
-.logo-face.off, .greet-face.off{ transform:translateY(-100%); opacity:0; }
-.greet-face{ font-size:15px; font-weight:500; letter-spacing:.01em; color:rgba(244,238,234,.75); white-space:nowrap; }
-.nav.solid .greet-face{ color:var(--muted); }
+.logo-face, .greet-face{ grid-area:1 / 1; display:flex; align-items:center; transform:translateY(100%); opacity:0; filter:blur(3px); transition:transform .5s cubic-bezier(.3,.7,.2,1), opacity .35s, filter .4s; }
+.logo-face.on, .greet-face.on{ transform:none; opacity:1; filter:none; }
+.logo-face.off, .greet-face.off{ transform:translateY(-100%); opacity:0; filter:blur(3px); }
+.greet-face{ font-size:20px; font-weight:650; letter-spacing:-.015em; line-height:1; color:#F6EDEF; white-space:nowrap; }
+.greet-face:lang(hi){ font-family:"Rozha Hi", serif; font-weight:400; font-size:22px; letter-spacing:0; }
+.greet-face:lang(zh){ font-weight:600; letter-spacing:.04em; }
+.gdot{ color:var(--accent); margin-left:1px; }
 .nav ul{ display:flex; align-items:center; gap:2px; list-style:none; margin:0; padding:0; }
 .nav ul li + li::before{ content:"/"; opacity:.35; margin:0 2px; }
 .nav ul a{ display:inline-block; padding:8px 10px; border-radius:var(--r-pill); font-size:14px; text-decoration:none; color:inherit; opacity:.75; }
