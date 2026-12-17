@@ -183,7 +183,7 @@
       ['Bonjour', 'Bon après-midi', 'Bonsoir', 'fr'],
       ['早上好', '下午好', '晚上好', 'zh']
     ];
-    // Dial: logo (2.5 s), then each greeting slides up in turn (1.5 s each), then back to the logo
+    // Dial: logo (3 s), then each greeting slides up in turn (2 s each), then back to the logo
     const logo = document.getElementById('logo');
     const logoFace = logo.querySelector('.logo-face'), slots = logo.querySelectorAll('.greet-face');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -193,12 +193,12 @@
         cur.classList.replace('on', 'off'); el.classList.add('on'); cur = el;
       };
       const step = () => {
-        if (++i === hello.length) { i = -1; show(logoFace); setTimeout(step, 2500); return; }
+        if (++i === hello.length) { i = -1; show(logoFace); setTimeout(step, 3000); return; }
         const el = slots[n++ % 2];
         el.textContent = hello[i][part]; el.lang = hello[i][3];
-        show(el); setTimeout(step, 1500);
+        show(el); setTimeout(step, 2000);
       };
-      setTimeout(step, 2500);
+      setTimeout(step, 3000);
     }
     // One scroll listener, at most one update per frame: glass top bar + black fading to burgundy
     const nav = document.getElementById('nav'), dark = document.getElementById('bgDark');
