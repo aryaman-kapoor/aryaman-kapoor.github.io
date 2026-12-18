@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aryaman Kapoor</title>
-<meta name="claude:search" content="A personal portfolio website for a university math student. A full-screen night-skyline portrait hero with a giant uppercase headline, a Devanagari wordmark logo, two buttons and a drifting strip of tool logos, then an About section, a machine learning research case study, experience cards that spin open, a skills list and a contact list. Dark only: the page starts black and warms to burgundy as you scroll, with burnt-orange accents and content that lifts in on scroll. A footer link leads to a private workspace sign-in page.">
+<meta name="claude:search" content="A personal portfolio website for a university math student. A full-screen night-skyline portrait hero with a giant uppercase headline, a Devanagari wordmark logo that rolls through greetings in five languages, and a drifting strip of tool logos. Below: About, Research and Experience as expandable rows with bullet points and highlighted numbers, a skills grid and a contact list, plus a floating back-to-top button. Dark only: the page starts black and warms to burgundy as you scroll, with burnt-orange accents and content that lifts in on scroll. A footer link leads to a private workspace sign-in page.">
 <meta name="description" content="Aryaman Kapoor studies math and CMDA at Virginia Tech and does machine learning research on hate speech and sarcasm.">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/hero.webp" as="image" type="image/webp" media="(min-width:761px)">
-<link rel="stylesheet" href="css/site.css?v=1797500801">
+<link rel="stylesheet" href="css/site.css?v=1797557340">
 </head>
 <body>
 <div class="bg-dark" id="bgDark" aria-hidden="true"></div>
@@ -23,10 +23,9 @@
     <li><a href="#about">About</a></li>
     <li><a href="#research">Research</a></li>
     <li><a href="#experience">Experience</a></li>
-    <li><a href="#projects">Projects</a></li>
     <li><a href="#skills">Skills</a></li>
   </ul>
-  <a class="talk" href="#contact">Let's talk!</a>
+  <a class="talk" href="#contact">Get in touch</a>
 </nav>
 
 <main id="main">
@@ -50,84 +49,61 @@
     <div class="wrap about-grid">
       <figure class="about-photo reveal"><picture><source srcset="assets/about.webp" type="image/webp"><img src="assets/about.jpg" width="1000" height="1250" alt="Aryaman Kapoor sitting in an armchair in a dark blazer and striped shirt" loading="lazy"></picture></figure>
       <div class="about-copy">
-        <h2 class="title reveal" id="about-h">About<span class="dot">.</span></h2>
-        <p class="about-text reveal">I grew up in Jersey City, with the Manhattan skyline across the river, and now study Applied Computational Mathematics and CMDA at Virginia Tech, with a CS minor. I like math most when it has to survive real, messy data, which is what pulled me into machine learning research. I haven't decided whether I want to start a company or join one, so I'm building the skills for both. Outside class I've played guitar for about six years, mostly improvising at jam sessions, and I like taking hardware apart to see how it works.</p>
+        <h2 class="title reveal" id="about-h">About</h2>
+        <ul class="points about-points reveal">
+          <li>Grew up in Jersey City, across the river from the Manhattan skyline.</li>
+          <li>Study Applied Computational Mathematics and CMDA at Virginia Tech, with a CS minor.</li>
+          <li>Like math most when it has to survive real, messy data, which pulled me into machine learning research: <b class="n">3</b> projects so far.</li>
+          <li>Building the skills for both paths: starting a company or joining one.</li>
+          <li>Outside class: <b class="n">6</b> years of guitar, mostly improvising at jam sessions, and taking hardware apart to see how it works.</li>
+        </ul>
       </div>
     </div>
   </section>
 
   <section class="block" id="research" aria-labelledby="research-h">
     <div class="wrap">
-      <h2 class="title reveal" id="research-h">Research<span class="dot">.</span></h2>
-      <div class="research-grid">
-      <figure class="research-fig reveal"><picture><source srcset="assets/card-research.webp" type="image/webp"><img src="assets/card-research.jpg" width="1000" height="1250" alt="A grid of dots where only a few are orange, showing how rare hateful posts are in the data" loading="lazy"></picture></figure>
-      <details class="study reveal" id="study">
-        <summary>
-          <span class="sum-text">
-            <span class="sum-date">Feb – June 2025</span>
-            <span class="sum-title">Catching hate speech when the data is lopsided and the tone is sarcastic</span>
-            <span class="sum-meta">Machine learning on text and memes, with 0.87 F1 on sarcastic posts.</span>
-          </span>
-          <span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
-        </summary>
-      <div class="case">
-        <dl>
-          <dt>Datasets</dt><dd>Davidson, HateXplain, Hateful Memes</dd>
-          <dt>Methods</dt><dd>BERT, XGBoost, CNN, LSTM, VGG16</dd>
-          <dt>Tools</dt><dd>PyTorch, TensorFlow, Hugging Face, scikit-learn</dd>
-          <dt>Follow-up</dt><dd>ModalityShift, in progress</dd>
-          <div class="result"><b>0.87</b><span>F1 on sarcastic posts</span></div>
-        </dl>
-        <div class="prose">
-          <h3>The problem</h3>
-          <p>Most posts in hate-speech datasets aren't hateful, so models learn to play it safe and miss the cases that matter. Sarcasm makes it worse: the words say one thing and the meaning says another.</p>
-          <h3>What I did</h3>
-          <p>I compared transformer, tree-based and neural approaches across text and image-and-text datasets, and tested how each handled class imbalance and sarcastic phrasing.</p>
-          <h3>What I found</h3>
-          <p><span class="todo">Write one paragraph on the headline result and what surprised you, in words a curious non-specialist could follow.</span></p>
-          <h3>What's next</h3>
-          <p>ModalityShift looks at what happens when the same idea moves between text and images.</p>
-        </div>
-      </div>
-      </details>
+      <h2 class="title reveal" id="research-h">Research</h2>
+      <div class="roles">
+        <details class="role reveal" open>
+          <summary><span class="when">Jan – Apr 2027</span><span class="what"><span class="role-title">How does temperature affect ticks that spread disease?<span class="status status-upcoming">Upcoming</span></span><span class="org">First-Year Fralin Undergraduate Research Fellowship (FY-FURF), College of Science</span></span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+          <div class="role-body"><ul class="points"><li>Selected for Virginia Tech's FY-FURF program, funded by the Fralin Life Sciences Institute: a <b class="n">$1,000</b> fellowship for about <b class="n">80</b> hours of research over <b class="n">1</b> semester.</li><li>Studies how temperature changes the traits of ticks, and what that means for when and where ticks and the pathogens they carry show up.</li><li>Focuses on tick species found in Virginia, such as <i>Ixodes</i> and <i>Amblyomma</i>, which spread a range of diseases.</li><li>Uses published data with simple mathematical and statistical models, fit and compared in R.</li><li>Triad mentoring: <b class="n">1</b> faculty mentor and <b class="n">1</b> graduate student, a weekly meeting with each, plus a weekly lab meeting.</li><li>May include collecting ticks from surrounding counties for a larger project.</li></ul><ul class="chips"><li>R</li><li>Statistical modeling</li><li>Literature review</li><li>Vector-borne disease</li></ul></div>
+        </details>
+        <details class="role reveal">
+          <summary><span class="when">Nov 2026 – now</span><span class="what"><span class="role-title">Beyond Accuracy<span class="status status-in-progress">In progress</span></span><span class="org">Phase 2 of my hate-speech research, extended to dynamical systems</span></span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+          <div class="role-body"><ul class="points"><li>Asks one question: how far can you trust a model when the data it sees differs from the data it learned from?</li><li>Pits a simple baseline (TF-IDF + logistic regression, macro F1 <b class="n">0.738 ± 0.010</b> over <b class="n">5</b> seeds) against CNN and BiLSTM networks, to test whether the extra complexity pays off.</li><li>Stress-tests every model under <b class="n">3</b> kinds of shift: different hate-speech rates, different writing styles such as sarcasm, and separate held-out datasets.</li><li>Reports every number with an error bar: confidence intervals from resampling the test set, plus calibration checks (does "90% sure" really mean right about 90% of the time?).</li><li>Adds a <b class="n">2nd</b> case study: learning dynamical systems from data (a damped oscillator, then the Lorenz equations) and testing on new starting points, new parameters and longer time horizons.</li><li>Plan: a setup step, <b class="n">4</b> stages and an optional <b class="n">5th</b>, ending in <b class="n">3</b> deliverables: a reproducible GitHub repo, an interactive comparison dashboard and a <b class="n">4–6</b> page technical report.</li></ul><ul class="chips"><li>Python</li><li>scikit-learn</li><li>PyTorch</li><li>Macro F1</li><li>Calibration</li><li>Dynamical systems</li></ul></div>
+        </details>
+        <details class="role reveal">
+          <summary><span class="when">Feb – June 2025</span><span class="what"><span class="role-title">Hate speech, sarcasm and class imbalance<span class="status status-completed">Completed</span></span><span class="org">Phase 1: independent machine learning research</span></span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+          <div class="role-body"><ul class="points"><li>Studied <b class="n">2</b> things that make hate speech hard to detect: it is rare, and sarcasm hides what a post means.</li><li>Main data: <b class="n">24,783</b> tweets from Davidson et al., where only <b class="n">5.8%</b> are hate speech. Cross-dataset tests used about <b class="n">20,000</b> HateXplain posts.</li><li>Ran <b class="n">7</b> groups of experiments, from TF-IDF baselines and GloVe models to Small BERT + CNN, a BiLSTM-CNN with <b class="n">16</b> hand-built language features, and multi-task sarcasm "specialist" models.</li><li>Created sarcasm labels by training a classifier on news headlines (The Onion vs HuffPost) and applying it to every tweet.</li><li>Reached about <b class="n">88%</b> held-out accuracy on Davidson, in line with published results. A likely cross-dataset run fell to about <b class="n">43%</b>, showing how much performance can drop on new data.</li><li>A Nov 2026 audit found <b class="n">9</b> code issues, including test data leaking into training, and my hand check of <b class="n">200</b> tweets showed the sarcasm labels matched no better than chance (Cohen's kappa <b class="n">0.00</b>).</li><li>Leak-free rerun: a clean TF-IDF + logistic regression baseline caught <b class="n">52%</b> of hate tweets (macro F1 <b class="n">0.738</b>), versus <b class="n">3%</b> for the base neural model. That finding launched Phase 2.</li></ul><ul class="chips"><li>Python</li><li>TensorFlow</li><li>BERT</li><li>XGBoost</li><li>Class imbalance</li></ul></div>
+        </details>
       </div>
     </div>
   </section>
 
   <section class="block" id="experience" aria-labelledby="experience-h">
     <div class="wrap">
-      <h2 class="title reveal" id="experience-h">Experience<span class="dot">.</span></h2>
+      <h2 class="title reveal" id="experience-h">Experience</h2>
       <div class="roles">
-        <details class="role reveal">
+        <details class="role reveal" open>
           <summary><span class="when">Jul – Aug 2025</span><span class="what"><span class="role-title">Junior Summer Intern</span><span class="org">S&amp;P Global</span></span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>
-          <div class="role-body"><p>On a team of five, I rated DoorDash the way S&amp;P's ratings analysts rate a company. I worked through its public financial statements, weighed its business and financial risk, and built Excel models to forecast revenue, earnings, cash flow and debt under different scenarios. We assigned a credit rating and presented our case to executives from S&amp;P's ratings division, placing 2nd of 8 teams.</p><ul class="chips"><li>Excel</li><li>Financial modeling</li><li>Credit analysis</li><li>Presenting</li></ul></div>
+          <div class="role-body"><ul class="points"><li>Worked on a team of <b class="n">5</b> to rate DoorDash the way S&amp;P Global Ratings analysts rate a company.</li><li>Analyzed DoorDash's public financial statements and weighed its business and financial risk.</li><li>Built Excel models forecasting revenue, earnings, cash flow and debt under different scenarios.</li><li>Assigned a credit rating and presented our case to executives from S&amp;P's ratings division.</li><li>Placed <b class="n">2nd</b> of <b class="n">8</b> teams.</li></ul><ul class="chips"><li>Excel</li><li>Financial modeling</li><li>Credit analysis</li><li>Presenting</li></ul></div>
+        </details>
+        <details class="role reveal">
+          <summary><span class="when">2026</span><span class="what"><span class="role-title">Private assistant dashboard</span><span class="org">Personal project</span></span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+          <div class="role-body"><figure class="row-shot"><picture><source srcset="assets/project-dash.webp" type="image/webp"><img src="assets/project-dash.jpg" width="1600" height="950" alt="The private dashboard's home screen, shown with sample data" loading="lazy"></picture><figcaption>Shown with sample data.</figcaption></figure><ul class="points"><li>Built a sign-in-only dashboard with <b class="n">9</b> tabs that keeps my semester in one place: deadlines, calendar, grades, course notes and newsletter summaries.</li><li><b class="n">2</b>-step sign-in: a hashed password plus a <b class="n">6</b>-digit code texted to my phone, with trusted devices remembered for <b class="n">30</b> days and lockout after repeated failures.</li><li>Texting assistant: I can text it by iMessage to add a deadline, log a grade or ask a question, and it replies within moments.</li><li>Scheduled AI tasks summarize my newsletters every night and write a weekly AI and tech brief.</li><li>Runs for <b class="n">$0</b> a month: a Flask server on a free host, with all data kept in a private GitHub repo.</li></ul><ul class="chips"><li>Python</li><li>Flask</li><li>JavaScript</li><li>Claude</li><li>Render</li></ul></div>
         </details>
         <details class="role reveal">
           <summary><span class="when">2026 – now</span><span class="what"><span class="role-title">B.S. student, Applied Computational Mathematics and CMDA</span><span class="org">Virginia Tech, education</span></span><span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary>
-          <div class="role-body"><p>CS minor. Honors linear algebra and differential equations, and data structures in Java, where I built a lost-and-found app, a roommate chore planner and a food-truck ordering queue.</p><ul class="chips"><li>Linear algebra</li><li>Differential equations</li><li>Java</li></ul></div>
+          <div class="role-body"><ul class="points"><li>CS minor.</li><li>Honors linear algebra and differential equations.</li><li>Built <b class="n">3</b> Java apps in data structures: a lost-and-found app, a roommate chore planner and a food-truck ordering queue.</li><li>First-Year Fralin Undergraduate Research Fellow, Spring 2027.</li></ul><ul class="chips"><li>Linear algebra</li><li>Differential equations</li><li>Java</li></ul></div>
         </details>
       </div>
     </div>
   </section>
 
-  <section class="block" id="projects" aria-labelledby="projects-h">
-    <div class="wrap">
-      <h2 class="title reveal" id="projects-h">Projects<span class="dot">.</span></h2>
-      <article class="project reveal">
-        <figure class="project-shot"><picture><source srcset="assets/project-dash.webp" type="image/webp"><img src="assets/project-dash.jpg" width="1600" height="950" alt="The private dashboard's home screen, shown with sample data" loading="lazy"></picture></figure>
-        <div class="project-copy">
-          <span class="when">2026, personal project</span>
-          <h3>Private assistant dashboard</h3>
-          <p>A sign-in-only dashboard that keeps my semester in one place: deadlines, calendar, grades, course notes and newsletter summaries. I can text an assistant by iMessage to add a deadline or ask a question, and scheduled AI tasks keep everything up to date. Shown here with sample data.</p>
-          <ul class="chips"><li>Python</li><li>Flask</li><li>JavaScript</li><li>Claude</li><li>Render</li></ul>
-        </div>
-      </article>
-    </div>
-  </section>
-
   <section class="block" id="skills" aria-labelledby="skills-h">
     <div class="wrap">
-      <h2 class="title reveal" id="skills-h">Skills<span class="dot">.</span></h2>
+      <h2 class="title reveal" id="skills-h">Skills</h2>
       <div class="skills"><div class="skill-group reveal"><h3>Math</h3><ul><li><span class="ico mark" aria-hidden="true">Ax</span>Linear algebra</li><li><span class="ico mark" aria-hidden="true">dy</span>Differential equations</li><li><span class="ico mark" aria-hidden="true">∫</span>Calculus</li><li><span class="ico mark" aria-hidden="true">F1</span>Model evaluation</li></ul></div><div class="skill-group reveal"><h3>Machine learning</h3><ul><li><span class="ico"><img src="assets/tools/huggingface.svg" alt="" width="18" height="18" loading="lazy"></span>Transformers (BERT)</li><li><span class="ico mark" aria-hidden="true">XG</span>Gradient boosting (XGBoost)</li><li><span class="ico mark" aria-hidden="true">NN</span>CNNs and LSTMs</li><li><span class="ico mark" aria-hidden="true">1:9</span>Class imbalance</li></ul></div><div class="skill-group reveal"><h3>Programming</h3><ul><li><span class="ico"><img src="assets/tools/python.svg" alt="" width="18" height="18" loading="lazy"></span>Python</li><li><span class="ico"><img src="assets/tools/java.svg" alt="" width="18" height="18" loading="lazy"></span>Java</li><li><span class="ico"><img src="assets/tools/javascript.svg" alt="" width="18" height="18" loading="lazy"></span>JavaScript</li><li><span class="ico"><img src="assets/tools/html5.svg" alt="" width="18" height="18" loading="lazy"></span>HTML and CSS</li><li><span class="ico mark" aria-hidden="true">M</span>MATLAB</li><li><span class="ico mark" aria-hidden="true">TeX</span>LaTeX</li></ul></div><div class="skill-group reveal"><h3>Tools</h3><ul><li><span class="ico"><img src="assets/tools/pytorch.svg" alt="" width="18" height="18" loading="lazy"></span>PyTorch</li><li><span class="ico"><img src="assets/tools/tensorflow.svg" alt="" width="18" height="18" loading="lazy"></span>TensorFlow and Keras</li><li><span class="ico"><img src="assets/tools/scikitlearn.svg" alt="" width="18" height="18" loading="lazy"></span>scikit-learn</li><li><span class="ico"><img src="assets/tools/numpy.svg" alt="" width="18" height="18" loading="lazy"></span>NumPy and pandas</li><li><span class="ico"><img src="assets/tools/jupyter.svg" alt="" width="18" height="18" loading="lazy"></span>Jupyter</li><li><span class="ico"><img src="assets/tools/git.svg" alt="" width="18" height="18" loading="lazy"></span>Git and GitHub</li></ul></div></div>
     </div>
   </section>
@@ -137,7 +113,7 @@
       <div class="contact-grid">
       <figure class="contact-photo reveal"><picture><source srcset="assets/contact.webp" type="image/webp"><img src="assets/contact.jpg" width="1080" height="1350" alt="Aryaman Kapoor in a dark coat looking to the side under a park gazebo" loading="lazy"></picture></figure>
       <div>
-      <h2 class="title reveal" id="contact-h">Contact<span class="dot">.</span></h2>
+      <h2 class="title reveal" id="contact-h">Contact</h2>
         <ul class="links reveal">
           <li>
             <span class="k">Email <span class="pref">(preferred)</span></span>
@@ -161,6 +137,8 @@
   </section>
 </main>
 
+<a class="to-top" id="toTop" href="#top" aria-label="Back to top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></a>
+
 <footer class="site-footer">
   <div class="wrap">
     <span>© 2026 Aryaman Kapoor</span>
@@ -175,7 +153,8 @@
   (() => {
     const h = new Date().getHours();
     // The logo slot briefly flips to a greeting for this time of day, in a different language each time
-    const part = h >= 5 && h < 12 ? 0 : h >= 12 && h < 17 ? 1 : 2;
+    const mins = h * 60 + new Date().getMinutes();
+    const part = mins >= 300 && mins < 720 ? 0 : mins >= 720 && mins < 990 ? 1 : 2;   // morning 5:00, afternoon 12:00, evening 4:30 PM
     const hello = [
       ['Good morning', 'Good afternoon', 'Good evening', 'en'],
       ['सुप्रभात', 'शुभ दोपहर', 'शुभ संध्या', 'hi'],
@@ -202,28 +181,26 @@
       setTimeout(step, 4000);
     }
     // One scroll listener, at most one update per frame: glass top bar + black fading to burgundy
-    const nav = document.getElementById('nav'), dark = document.getElementById('bgDark');
+    const nav = document.getElementById('nav'), dark = document.getElementById('bgDark'), toTop = document.getElementById('toTop');
     let ticking = false, lastT = -1, maxScroll = 1;
     const measure = () => { maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight); };
     const update = () => {
       ticking = false;
       nav.classList.toggle('solid', scrollY > 40);
+      toTop.classList.toggle('show', scrollY > innerHeight);
       const t = Math.max(0, Math.min(1, (scrollY - innerHeight * .6) / (maxScroll - innerHeight * .6)));
       if (t !== lastT) { dark.style.opacity = 1 - t; lastT = t; }
     };
     addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
     addEventListener('resize', () => { measure(); update(); });
+    // Rows that open or close change the page height; re-measure so the fade still ends exactly at the bottom
+    if ('ResizeObserver' in window) new ResizeObserver(() => { measure(); update(); }).observe(document.body);
     addEventListener('load', () => { measure(); update(); });
     measure(); update();
   })();
 </script>
 <script>
   (() => {
-    const study = document.getElementById('study');
-    const openStudy = () => { study.open = true; };
-    document.querySelectorAll('a[href="#research"]').forEach(a => a.addEventListener('click', openStudy));
-    if (location.hash === '#research') openStudy();
-
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Reveal content as it scrolls into view
     if (!reduceMotion && 'IntersectionObserver' in window) {
