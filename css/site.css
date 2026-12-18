@@ -140,7 +140,7 @@ img{ display:block; max-width:100%; }
 .about-photo{ margin:0; border-radius:var(--r-lg); overflow:hidden; aspect-ratio:4/5; background:#0E0A0C; }
 .about-photo img, .contact-photo img{ width:100%; height:100%; object-fit:cover; }
 .about-copy .title{ margin:0 0 28px; }
-.about-points li{ font-size:clamp(17px, 1.5vw, 20px); color:var(--ink); }
+.about-text{ margin:0; font-size:clamp(19px, 1.7vw, 23px); line-height:1.55; max-width:44ch; letter-spacing:-.005em; }
 
 /* Hero fades into the page */
 
