@@ -1,4 +1,4 @@
-# aryamank12345.github.io
+# aryaman-kapoor.github.io
 
 Personal site for Aryaman Kapoor. Plain HTML, CSS and JavaScript on GitHub Pages.
 
