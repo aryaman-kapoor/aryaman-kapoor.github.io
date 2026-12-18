@@ -125,6 +125,16 @@ img{ display:block; max-width:100%; }
 .points li::before{ content:""; position:absolute; left:2px; top:.68em; width:7px; height:7px; border-radius:50%; background:var(--accent); }
 .points .n{ color:var(--accent-2); font-weight:650; }
 
+/* Contact: link rows on the same grid as every other section */
+.links{ list-style:none; margin:0; padding:0; border-top:1px solid var(--line); }
+.links li{ display:grid; grid-template-columns:220px 1fr auto; align-items:center; gap:24px 48px; min-height:72px; border-bottom:1px solid var(--line); }
+.links .k{ color:var(--muted); font-size:15px; }
+.links .v{ font-size:19px; letter-spacing:-.01em; text-decoration:none; overflow-wrap:anywhere; }
+.links a.v:hover{ text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:1px; }
+.links .act{ height:36px; padding:0 14px; font-size:14px; }
+.pref{ color:var(--accent); }
+.copied{ color:var(--accent); }
+
 /* ---------- About ---------- */
 .about-grid{ display:grid; grid-template-columns:minmax(260px, 420px) 1fr; gap:64px; align-items:end; }
 .about-photo{ margin:0; border-radius:var(--r-lg); overflow:hidden; aspect-ratio:4/5; background:#0E0A0C; }
