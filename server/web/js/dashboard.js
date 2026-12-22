@@ -62,7 +62,7 @@
   // ---------- tabs ----------
   const hour = new Date().getHours();
   const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', reading: 'Reading', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
+  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", reading: 'Reading', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
   const tabs = [...document.querySelectorAll('.tab')];
   let current = null, textsLoaded = false;
   const select = (name, { focus = false, updateHash = true } = {}) => {
@@ -209,6 +209,40 @@
       wrap.append(ul);
     });
     body.append(wrap);
+  };
+
+  // ---------- Outfit ----------
+  let outfit = null;
+  const isToday = o => { const d = parseDate(o && o.date); return !isNaN(d) && dayKey(d) === dayKey(new Date()); };
+  const outfitItems = () => arr(outfit && outfit.items).filter(i => i && i.name);
+  const garmentPic = i => {
+    const box = el('div', 'gpic');
+    const draw = () => { box.innerHTML = garment(String(i.type || ''), String(i.color || ''), String(i.pattern || '')); };
+    if (typeof i.photo === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(i.photo)) {
+      const img = el('img'); img.alt = ''; img.src = `/api/photo/${i.photo}.jpg`;
+      img.addEventListener('error', draw); box.append(img);
+    } else draw();
+    return box;
+  };
+  const renderOutfit = () => {
+    const body = $('outfitBody'); body.replaceChildren();
+    const items = outfitItems();
+    $('outfitEmpty').hidden = items.length > 0;
+    $('outfitStamp').textContent = items.length ? stamp(outfit.updated) : '';
+    if (!items.length) return;
+    const d = parseDate(outfit.date), w = outfit.weather || {};
+    if (!isToday(outfit) && !isNaN(d)) body.append(el('p', 'muted', `Last pick, from ${fmtDay(d)}`));
+    body.append(el('h2', 'ohead', outfit.headline || 'Picked from your closet'));
+    if (outfit.reason) body.append(el('p', 'oreason', outfit.reason));
+    const rack = el('ul', 'rack');
+    items.forEach(i => { const li = el('li'); li.append(garmentPic(i), el('span', '', i.name)); rack.append(li); });
+    body.append(rack);
+    const facts = [['High', w.hi, '°'], ['Low', w.lo, '°'], ['Feels like', w.feels, '°'], ['Rain or snow', w.rain, '%']].filter(f => num(f[1]) != null);
+    if (facts.length) {
+      const dl = el('dl', 'owx');
+      facts.forEach(([k, v, u]) => { const row = el('div'); row.append(el('dt', '', k), el('dd', '', Math.round(v) + u)); dl.append(row); });
+      body.append(dl);
+    }
   };
 
   // ---------- Reading ----------
@@ -473,6 +507,16 @@
     } else today.append(el('div', 'mid', 'Free day'), el('div', 'sub', 'Nothing on your calendar today.'));
     box.append(today);
 
+    // Outfit
+    const of = tile('outfit', "Today's outfit", true); of.classList.add('w4');
+    const oi = isToday(outfit) ? outfitItems() : [];
+    if (oi.length) {
+      of.append(el('div', 'line', outfit.headline || 'Picked from your closet'));
+      const row = el('div', 'orow'); oi.slice(0, 6).forEach(i => row.append(garmentPic(i))); of.append(row);
+      of.append(el('div', 'sub', oi.map(i => i.name).join(', ')));
+    } else of.append(el('div', 'mid', 'No pick yet'), el('div', 'sub', 'Arrives with the morning brief.'));
+    box.append(of);
+
     // Grades
     const gr = tile('grades', 'Grades');
     const gc = arr(gradesData && gradesData.courses);
@@ -538,11 +582,12 @@
   // ---------- go ----------
   fromHash();
   (async () => {
-    const [dl, morning, feed, control, usage, courses, grades, cal] = await Promise.all(
-      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar'].map(load));
+    const [dl, morning, feed, control, usage, courses, grades, cal, fit] = await Promise.all(
+      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit'].map(load));
     if (dataProblem) banner(dataProblem);
     renderDeadlines(dl);
     renderMorning(morning);
+    outfit = fit; renderOutfit();
     feedItems = arr(feed && feed.items).slice().sort((a, b) => parseDate(b.date) - parseDate(a.date));
     renderFeed();
     renderCourses(courses);

@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/site.css?v=1797499418">
-<link rel="stylesheet" href="/css/dashboard.css?v=1797499418">
+<link rel="stylesheet" href="/css/dashboard.css?v=1797911000">
 <script src="/js/mode-init.js?v=1797499418"></script>
 </head>
 <body>
@@ -45,6 +45,10 @@
     <button class="tab" role="tab" id="tab-morning" data-tab="morning" aria-controls="p-morning" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 5v3M4.7 9.7l1.8 1.8M19.3 9.7l-1.8 1.8"/></svg>
       <span class="lbl">Morning</span>
+    </button>
+    <button class="tab" role="tab" id="tab-outfit" data-tab="outfit" aria-controls="p-outfit" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9V7.6a2 2 0 1 0-2-2M12 9l8.5 6.2a1.5 1.5 0 0 1-.9 2.8H4.4a1.5 1.5 0 0 1-.9-2.8z"/></svg>
+      <span class="lbl">Outfit</span>
     </button>
     <button class="tab" role="tab" id="tab-reading" data-tab="reading" aria-controls="p-reading" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12v14H4zM16 9h4v8a2 2 0 0 1-4 2M7.5 9h5M7.5 13h5"/></svg>
@@ -118,6 +122,14 @@
     <div id="morningBody"></div>
     <p class="empty" id="morningEmpty" hidden>The morning brief is set up but paused until next semester. When it runs, it's texted to you each morning and the school part appears here.</p>
     <p class="stamp" id="morningStamp"></p>
+  </section>
+
+  <!-- Outfit -->
+  <section class="panel glass" role="tabpanel" id="p-outfit" aria-labelledby="tab-outfit" hidden>
+    <div id="outfitBody"></div>
+    <p class="empty" id="outfitEmpty" hidden>No outfit yet. The morning brief picks one from your closet each day and puts it here.</p>
+    <p class="closet-link"><a class="btn btn-quiet btn-sm" href="https://claude.ai/artifact/ACsBNfrujDPBruiCRoTeuZ" target="_blank" rel="noopener noreferrer">Open my closet</a></p>
+    <p class="stamp" id="outfitStamp"></p>
   </section>
 
   <!-- Reading -->
@@ -198,6 +210,7 @@
 <button class="fab" id="signout" type="button">Sign out</button>
 
 <script src="/js/theme.js?v=1797499418"></script>
-<script src="/js/dashboard.js?v=1797499418"></script>
+<script src="/js/garments.js?v=1797911000"></script>
+<script src="/js/dashboard.js?v=1797911000"></script>
 </body>
 </html>

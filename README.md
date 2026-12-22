@@ -6,6 +6,7 @@ Personal site for Aryaman Kapoor. Plain HTML, CSS and JavaScript on GitHub Pages
 - `server/` small Flask service on Render (free plan):
   - relays incoming texts to the assistant task
   - serves the private dashboard at `/login` and `/dashboard`
+  - shows the day's outfit from `data/outfit.json`, with clothing photos from `data/photos/`
   - `make_hash.py` makes the password hash (run it on your own computer)
   - `web/` the login page and the tabbed dashboard
 

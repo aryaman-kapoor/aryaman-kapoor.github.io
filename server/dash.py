@@ -28,6 +28,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -42,7 +43,7 @@ log = logging.getLogger("dash")
 bp = Blueprint("dash", __name__)
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
-DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar"}
+DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar", "outfit"}
 DEFAULT_IDENTITY = "e8928d81-869d-4ad7-a3f0-081114560f13"
 
 SESSION_TTL = 12 * 3600          # a signed-in session lasts 12 hours
@@ -367,6 +368,25 @@ def api_logout():
 
 # ---------- data ----------
 
+def _fetch_repo_file(path):
+    """Raw bytes of one file under data/ in the private repo, or None if it isn't there."""
+    repo, token = cfg("GH_DATA_REPO"), cfg("GH_DATA_TOKEN")
+    if not (repo and token):
+        raise RuntimeError("not configured")
+    base = cfg("GH_API_BASE", "https://api.github.com").rstrip("/")
+    url = f"{base}/repos/{repo}/contents/data/{path}?ref={urllib.parse.quote(cfg('GH_DATA_BRANCH', 'main'))}"
+    req = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github.raw+json",
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aryaman-dashboard"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
 def _read_data(name):
     local = cfg("DATA_DIR")
     if local:
@@ -375,25 +395,11 @@ def _read_data(name):
             return None
         with open(path, "rb") as f:
             return json.load(f)
-    repo, token = cfg("GH_DATA_REPO"), cfg("GH_DATA_TOKEN")
-    if not (repo and token):
-        raise RuntimeError("not configured")
     hit = _cache.get(name)
     if hit and hit[0] > time.time():
         return hit[1]
-    base = cfg("GH_API_BASE", "https://api.github.com").rstrip("/")
-    url = f"{base}/repos/{repo}/contents/data/{name}.json?ref={urllib.parse.quote(cfg('GH_DATA_BRANCH', 'main'))}"
-    req = urllib.request.Request(url, headers={
-        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github.raw+json",
-        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aryaman-dashboard"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read())
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            data = None
-        else:
-            raise
+    raw = _fetch_repo_file(f"{name}.json")
+    data = json.loads(raw) if raw is not None else None
     _cache[name] = (time.time() + 30, data)
     return data
 
@@ -411,6 +417,33 @@ def api_data(name):
     except Exception as e:
         log.warning("data read failed for %s: %s", name, e)
         return jsonify(error="Couldn't load data."), 502
+
+
+PHOTO_NAME = re.compile(r"[A-Za-z0-9_-]{1,100}\.jpg")
+
+
+@bp.get("/api/photo/<name>")
+def api_photo(name):
+    """A photo of one piece of clothing, copied into data/photos/ by the morning brief."""
+    if not _signed_in():
+        return _need_login()
+    if not PHOTO_NAME.fullmatch(name):
+        abort(404)
+    try:
+        local = cfg("DATA_DIR")
+        if local:
+            path = os.path.join(local, "photos", name)
+            raw = open(path, "rb").read() if os.path.isfile(path) else None
+        else:
+            raw = _fetch_repo_file(f"photos/{name}")
+    except Exception as e:
+        log.warning("photo read failed for %s: %s", name, e)
+        abort(502)
+    if raw is None or raw[:3] != b"\xff\xd8\xff":
+        abort(404)
+    resp = make_response(raw)
+    resp.headers["Content-Type"] = "image/jpeg"
+    return resp
 
 
 @bp.get("/api/textlog")
