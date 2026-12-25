@@ -62,7 +62,7 @@
   // ---------- tabs ----------
   const hour = new Date().getHours();
   const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", reading: 'Reading', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
+  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", reading: 'Reading', ideas: 'Project ideas', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
   const tabs = [...document.querySelectorAll('.tab')];
   let current = null, textsLoaded = false;
   const select = (name, { focus = false, updateHash = true } = {}) => {
@@ -301,6 +301,46 @@
     t.scrollIntoView({ block: 'start' });
   };
 
+  // ---------- Project ideas ----------
+  let ideas = null;
+  const ideaItems = () => arr(ideas && ideas.items).filter(i => i && i.title);   // listed best first
+  const renderIdeas = () => {
+    const box = $('ideas'); box.replaceChildren();
+    const items = ideaItems();
+    $('ideasEmpty').hidden = items.length > 0;
+    $('ideasStamp').textContent = items.length ? stamp(ideas.updated) : '';
+    const note = $('ideasNote'); note.textContent = (ideas && ideas.note) || ''; note.hidden = !note.textContent;
+    items.forEach((i, k) => {
+      const li = el('li');
+      const det = el('details', 'idea'); det.open = k === 0;
+      const sum = el('summary');
+      const head = el('span', 'ihead');
+      head.append(el('span', 'ttl', i.title), el('span', 'pitch', i.pitch || ''));
+      sum.append(el('span', 'rank', String(k + 1)), head, el('span', 'size', i.size || ''));
+      det.append(sum);
+      const body = el('div', 'body');
+      const part = (label, text) => { if (text) body.append(el('h3', '', label), el('p', '', String(text))); };
+      part('Why it ranks here', i.why);
+      if (arr(i.build).length) {
+        const ol = el('ol'); i.build.forEach(b => ol.append(el('li', '', String(b))));
+        body.append(el('h3', '', 'How to build it'), ol);
+      }
+      part('Data', i.data);
+      part('Watch out for', i.watch);
+      if (arr(i.skills).length) {
+        const ul = el('ul', 'skills'); i.skills.forEach(s => ul.append(el('li', '', String(s))));
+        body.append(ul);
+      }
+      const links = arr(i.links).map(l => ({ label: l && l.label, url: safeUrl(l && l.url) })).filter(l => l.url);
+      if (links.length) {
+        const row = el('div', 'links');
+        links.forEach(l => row.append(link('btn btn-quiet', l.label || 'Open', l.url)));
+        body.append(row);
+      }
+      det.append(body); li.append(det); box.append(li);
+    });
+  };
+
   // ---------- Courses ----------
   const renderCourses = data => {
     const box = $('courses'); box.replaceChildren();
@@ -536,6 +576,13 @@
     } else rd.append(el('div', 'none', 'Newsletter summaries land here each evening.'));
     box.append(rd);
 
+    // Project ideas
+    const id = tile('ideas', 'Project ideas', true); id.classList.add('w4');
+    const top = ideaItems();
+    if (top.length) {
+      id.append(el('div', 'line', top[0].title), el('div', 'sub', `Top pick of ${top.length}${top[0].pitch ? ': ' + top[0].pitch : ''}`));
+    } else id.append(el('div', 'none', 'No project ideas yet.'));
+
     // Courses
     const co = tile('courses', 'Courses');
     const cs = arr(courses && courses.courses);
@@ -577,19 +624,21 @@
     const cap = (control && control.daily_run_cap) || 30;
     sy.append(el('div', 'sub', `${runs} of ${cap} runs used today`));
     box.append(sy);
+    box.append(id);
   };
 
   // ---------- go ----------
   fromHash();
   (async () => {
-    const [dl, morning, feed, control, usage, courses, grades, cal, fit] = await Promise.all(
-      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit'].map(load));
+    const [dl, morning, feed, control, usage, courses, grades, cal, fit, idea] = await Promise.all(
+      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas'].map(load));
     if (dataProblem) banner(dataProblem);
     renderDeadlines(dl);
     renderMorning(morning);
     outfit = fit; renderOutfit();
     feedItems = arr(feed && feed.items).slice().sort((a, b) => parseDate(b.date) - parseDate(a.date));
     renderFeed();
+    ideas = idea; renderIdeas();
     renderCourses(courses);
     gradesData = grades; renderGrades();
     calendar = cal; renderWeek();

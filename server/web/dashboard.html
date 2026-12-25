@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/site.css?v=1797499418">
-<link rel="stylesheet" href="/css/dashboard.css?v=1797911000">
+<link rel="stylesheet" href="/css/dashboard.css?v=1798243200">
 <script src="/js/mode-init.js?v=1797499418"></script>
 </head>
 <body>
@@ -53,6 +53,10 @@
     <button class="tab" role="tab" id="tab-reading" data-tab="reading" aria-controls="p-reading" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12v14H4zM16 9h4v8a2 2 0 0 1-4 2M7.5 9h5M7.5 13h5"/></svg>
       <span class="lbl">Reading</span><span class="chip" id="chipReading" hidden></span>
+    </button>
+    <button class="tab" role="tab" id="tab-ideas" data-tab="ideas" aria-controls="p-ideas" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2-3-3.4-3-7a6 6 0 0 1 12 0c0 3.6-3 5-3 7"/></svg>
+      <span class="lbl">Project ideas</span>
     </button>
     <button class="tab" role="tab" id="tab-courses" data-tab="courses" aria-controls="p-courses" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11.5V16c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8v-4.5"/></svg>
@@ -143,6 +147,14 @@
     <p class="empty" id="feedEmpty" hidden>Nothing here yet. The newsletter digest adds summaries each evening, and the AI and tech brief arrives Monday mornings.</p>
   </section>
 
+  <!-- Project ideas -->
+  <section class="panel glass" role="tabpanel" id="p-ideas" aria-labelledby="tab-ideas" hidden>
+    <p class="ideas-note" id="ideasNote" hidden></p>
+    <ol class="ideas" id="ideas"></ol>
+    <p class="empty" id="ideasEmpty" hidden>No project ideas yet.</p>
+    <p class="stamp" id="ideasStamp"></p>
+  </section>
+
   <!-- Courses -->
   <section class="panel glass" role="tabpanel" id="p-courses" aria-labelledby="tab-courses" hidden>
     <div class="courses" id="courses"></div>
@@ -211,6 +223,6 @@
 
 <script src="/js/theme.js?v=1797499418"></script>
 <script src="/js/garments.js?v=1797911000"></script>
-<script src="/js/dashboard.js?v=1797911000"></script>
+<script src="/js/dashboard.js?v=1798243200"></script>
 </body>
 </html>
