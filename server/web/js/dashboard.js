@@ -428,11 +428,25 @@
     const items = entriesOf(misc);
     $('miscEmpty').hidden = items.length > 0;
     $('miscStamp').textContent = items.length ? stamp(misc.updated) : '';
-    const cats = [...new Set(items.map(i => i.category || 'Other'))];   // in the order they first appear
-    cats.forEach(c => {
-      const ul = el('ul', 'ideas');
-      items.filter(i => (i.category || 'Other') === c).forEach(i => ul.append(ideaEntry(i, { open: items.length === 1 })));
-      box.append(el('h2', 'cat', c), ul);
+    const catOf = i => i.category || 'Other';
+    const cats = [...new Set(items.map(catOf))];   // in the order they first appear
+    const sections = cats.map(c => {
+      const mine = items.filter(i => catOf(i) === c);
+      const sec = el('section', 'cat'), head = el('h2'), ul = el('ul', 'ideas');
+      head.append(el('span', '', c), el('span', 'n', `${mine.length} ${mine.length === 1 ? 'idea' : 'ideas'}`));
+      mine.forEach(i => ul.append(ideaEntry(i, { open: items.length === 1 })));
+      sec.append(head, ul); box.append(sec);
+      return sec;
+    });
+    const pills = $('miscCats'); pills.replaceChildren(); pills.hidden = cats.length < 2;
+    [null, ...cats].forEach(c => {
+      const b = el('button', '', c || 'All'); b.type = 'button';
+      b.setAttribute('aria-pressed', String(c === null));
+      b.addEventListener('click', () => {
+        [...pills.children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        sections.forEach((sec, k) => { sec.hidden = c !== null && cats[k] !== c; });
+      });
+      pills.append(b);
     });
   };
 

@@ -264,8 +264,16 @@ body{ min-height:100vh; }
 .tab .lbl{ white-space:normal; text-align:center; }
 .ideas-note{ margin:0 0 12px; max-width:68ch; }
 .ideas{ list-style:none; margin:0; padding:0; }
-.cat{ margin:28px 0 0; font-size:24px; letter-spacing:-.02em; font-weight:650; }
-.cat:first-child{ margin-top:0; }
+.pills{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:24px; }
+.pills button{ height:40px; padding:0 16px; border:1px solid var(--line); border-radius:var(--r-pill); background:transparent; color:var(--ink); font:inherit; font-size:14px; font-weight:560; cursor:pointer; transition:background-color .2s, border-color .2s, color .2s; }
+.pills button:hover{ border-color:var(--muted); }
+.pills button[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+/* A category is a tinted band, so it can't be mistaken for an idea's title */
+.cat{ margin-bottom:28px; }
+.cat:last-child{ margin-bottom:0; }
+.cat h2{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 4px; padding:11px 16px; border-radius:14px; font-size:16px; line-height:1.3; font-weight:680; color:var(--accent); background:color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+.cat h2 .n{ font-size:13px; font-weight:500; color:var(--muted); white-space:nowrap; }
+.cat .ideas{ padding:0 16px; }
 .entry{ display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:16px; align-items:start; border-top:1px solid var(--line); }
 .entry:first-child{ border-top:0; }
 .idea summary{ list-style:none; cursor:pointer; display:flex; gap:16px; align-items:center; padding:18px 0; }
@@ -313,6 +321,7 @@ body{ min-height:100vh; }
 .entry.done .rank{ color:var(--muted); }
 @media (max-width:760px){
   .entry{ gap:12px; }
+  .cat .ideas{ padding:0 4px 0 12px; }
   .idea summary{ gap:12px; align-items:flex-start; }
   .idea .rank{ width:24px; font-size:26px; }
   .idea:has(.rank) .body{ padding-left:0; }
