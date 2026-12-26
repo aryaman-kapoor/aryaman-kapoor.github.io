@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/site.css?v=1797499418">
-<link rel="stylesheet" href="/css/dashboard.css?v=1798243200">
+<link rel="stylesheet" href="/css/dashboard.css?v=1798244400">
 <script src="/js/mode-init.js?v=1797499418"></script>
 </head>
 <body>
@@ -57,6 +57,10 @@
     <button class="tab" role="tab" id="tab-ideas" data-tab="ideas" aria-controls="p-ideas" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2-3-3.4-3-7a6 6 0 0 1 12 0c0 3.6-3 5-3 7"/></svg>
       <span class="lbl">Project ideas</span>
+    </button>
+    <button class="tab" role="tab" id="tab-misc" data-tab="misc" aria-controls="p-misc" aria-selected="false" tabindex="-1">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.5L6 20V5a1 1 0 0 1 1-1z"/></svg>
+      <span class="lbl">Misc ideas</span>
     </button>
     <button class="tab" role="tab" id="tab-courses" data-tab="courses" aria-controls="p-courses" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11.5V16c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8v-4.5"/></svg>
@@ -150,9 +154,16 @@
   <!-- Project ideas -->
   <section class="panel glass" role="tabpanel" id="p-ideas" aria-labelledby="tab-ideas" hidden>
     <p class="ideas-note" id="ideasNote" hidden></p>
-    <ol class="ideas" id="ideas"></ol>
+    <ol class="ideas" id="ideasList"></ol>
     <p class="empty" id="ideasEmpty" hidden>No project ideas yet.</p>
     <p class="stamp" id="ideasStamp"></p>
+  </section>
+
+  <!-- Misc ideas -->
+  <section class="panel glass" role="tabpanel" id="p-misc" aria-labelledby="tab-misc" hidden>
+    <div id="miscList"></div>
+    <p class="empty" id="miscEmpty" hidden>Nothing saved yet. Ideas from the reels and TikToks you send show up here.</p>
+    <p class="stamp" id="miscStamp"></p>
   </section>
 
   <!-- Courses -->
@@ -223,6 +234,6 @@
 
 <script src="/js/theme.js?v=1797499418"></script>
 <script src="/js/garments.js?v=1797911000"></script>
-<script src="/js/dashboard.js?v=1798243200"></script>
+<script src="/js/dashboard.js?v=1798244400"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@ Personal site for Aryaman Kapoor. Plain HTML, CSS and JavaScript on GitHub Pages
   - relays incoming texts to the assistant task
   - serves the private dashboard at `/login` and `/dashboard`
   - shows the day's outfit from `data/outfit.json`, with clothing photos from `data/photos/`
-  - shows ranked project ideas from `data/ideas.json`
+  - shows ranked project ideas from `data/ideas.json` and other saved ideas, by category, from `data/misc.json`
   - `make_hash.py` makes the password hash (run it on your own computer)
   - `web/` the login page and the tabbed dashboard
 

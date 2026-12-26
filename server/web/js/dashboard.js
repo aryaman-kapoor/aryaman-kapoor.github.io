@@ -62,7 +62,7 @@
   // ---------- tabs ----------
   const hour = new Date().getHours();
   const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", reading: 'Reading', ideas: 'Project ideas', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
+  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", reading: 'Reading', ideas: 'Project ideas', misc: 'Misc ideas', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
   const tabs = [...document.querySelectorAll('.tab')];
   let current = null, textsLoaded = false;
   const select = (name, { focus = false, updateHash = true } = {}) => {
@@ -301,43 +301,79 @@
     t.scrollIntoView({ block: 'start' });
   };
 
-  // ---------- Project ideas ----------
-  let ideas = null;
-  const ideaItems = () => arr(ideas && ideas.items).filter(i => i && i.title);   // listed best first
+  // ---------- Project ideas and misc ideas ----------
+  // A tick is kept on this device. "done": true in the data file ticks an entry everywhere, until it's changed here.
+  const DONE_KEY = 'dash-done-ideas';
+  const doneMap = () => { try { return JSON.parse(localStorage.getItem(DONE_KEY)) || {}; } catch (e) { return {}; } };
+  const isDone = i => { const m = doneMap(), k = String(i.id); return k in m ? m[k] === true : i.done === true; };
+  const setDone = (i, on) => { try { const m = doneMap(); m[String(i.id)] = on; localStorage.setItem(DONE_KEY, JSON.stringify(m)); } catch (e) {} };
+  let ideas = null, misc = null;
+  const entriesOf = data => arr(data && data.items).filter(i => i && i.id && i.title);
+  const ideaEntry = (i, { rank, open }) => {
+    const li = el('li', 'entry');
+    const det = el('details', 'idea'); det.open = open;
+    const sum = el('summary');
+    if (rank) sum.append(el('span', 'rank', String(rank)));
+    const head = el('span', 'ihead');
+    head.append(el('span', 'ttl', i.title), el('span', 'pitch', i.pitch || ''));
+    if (i.size) head.append(el('span', 'size', i.size));
+    sum.append(head); det.append(sum);
+    const body = el('div', 'body');
+    const part = (label, text) => { if (text) body.append(el('h3', '', label), el('p', '', String(text))); };
+    part('Why it ranks here', i.why);
+    part('What it is', i.what);
+    if (arr(i.build).length) {
+      const ol = el('ol'); i.build.forEach(b => ol.append(el('li', '', String(b))));
+      body.append(el('h3', '', 'How to build it'), ol);
+    }
+    part('How to try it', i.try);
+    if (arr(i.settings).length) {
+      const ul = el('ul', 'settings');
+      i.settings.forEach(s => { const li = el('li'); li.append(el('b', '', (s && s.name) || ''), el('span', '', (s && s.value) || '')); ul.append(li); });
+      body.append(el('h3', '', 'Settings'), ul);
+    }
+    part('Data', i.data);
+    part('Watch out for', i.watch);
+    if (arr(i.skills).length) {
+      const ul = el('ul', 'skills'); i.skills.forEach(s => ul.append(el('li', '', String(s))));
+      body.append(ul);
+    }
+    const links = arr(i.links).map(l => ({ label: l && l.label, url: safeUrl(l && l.url) })).filter(l => l.url);
+    const reel = safeUrl(i.reel);
+    if (reel) links.unshift({ label: /^https:\/\/([a-z]+\.)?tiktok\.com\//.test(reel) ? 'Watch the TikTok' : 'Watch the reel', url: reel });
+    if (links.length) {
+      const row = el('div', 'links');
+      links.forEach(l => row.append(link('btn btn-quiet', l.label || 'Open', l.url)));
+      body.append(row);
+    }
+    det.append(body);
+    const tick = el('label', 'tick'), box = el('input');
+    box.type = 'checkbox'; box.checked = isDone(i);
+    box.setAttribute('aria-label', `Seen or done: ${i.title}`);
+    li.classList.toggle('done', box.checked);
+    box.addEventListener('change', () => { setDone(i, box.checked); li.classList.toggle('done', box.checked); renderHome(); });
+    tick.append(box, el('span', '', 'Done'));
+    li.append(det, tick);
+    return li;
+  };
   const renderIdeas = () => {
-    const box = $('ideas'); box.replaceChildren();
-    const items = ideaItems();
+    const items = entriesOf(ideas);   // listed best first
     $('ideasEmpty').hidden = items.length > 0;
     $('ideasStamp').textContent = items.length ? stamp(ideas.updated) : '';
     const note = $('ideasNote'); note.textContent = (ideas && ideas.note) || ''; note.hidden = !note.textContent;
-    items.forEach((i, k) => {
-      const li = el('li');
-      const det = el('details', 'idea'); det.open = k === 0;
-      const sum = el('summary');
-      const head = el('span', 'ihead');
-      head.append(el('span', 'ttl', i.title), el('span', 'pitch', i.pitch || ''));
-      sum.append(el('span', 'rank', String(k + 1)), head, el('span', 'size', i.size || ''));
-      det.append(sum);
-      const body = el('div', 'body');
-      const part = (label, text) => { if (text) body.append(el('h3', '', label), el('p', '', String(text))); };
-      part('Why it ranks here', i.why);
-      if (arr(i.build).length) {
-        const ol = el('ol'); i.build.forEach(b => ol.append(el('li', '', String(b))));
-        body.append(el('h3', '', 'How to build it'), ol);
-      }
-      part('Data', i.data);
-      part('Watch out for', i.watch);
-      if (arr(i.skills).length) {
-        const ul = el('ul', 'skills'); i.skills.forEach(s => ul.append(el('li', '', String(s))));
-        body.append(ul);
-      }
-      const links = arr(i.links).map(l => ({ label: l && l.label, url: safeUrl(l && l.url) })).filter(l => l.url);
-      if (links.length) {
-        const row = el('div', 'links');
-        links.forEach(l => row.append(link('btn btn-quiet', l.label || 'Open', l.url)));
-        body.append(row);
-      }
-      det.append(body); li.append(det); box.append(li);
+    const first = items.findIndex(i => !isDone(i));
+    $('ideasList').replaceChildren(...items.map((i, k) => ideaEntry(i, { rank: k + 1, open: k === first })));
+  };
+  const renderMisc = () => {
+    const box = $('miscList'); box.replaceChildren();
+    const items = entriesOf(misc);
+    $('miscEmpty').hidden = items.length > 0;
+    $('miscStamp').textContent = items.length ? stamp(misc.updated) : '';
+    const cats = [...new Set(items.map(i => i.category || 'Other'))];   // in the order they first appear
+    cats.forEach(c => {
+      const ul = el('ul', 'ideas');
+      items.filter(i => (i.category || 'Other') === c).forEach(i => ul.append(ideaEntry(i, { open: items.length === 1 })));
+      box.append(el('h2', 'cat', c), ul);
     });
   };
 
@@ -576,12 +612,16 @@
     } else rd.append(el('div', 'none', 'Newsletter summaries land here each evening.'));
     box.append(rd);
 
-    // Project ideas
-    const id = tile('ideas', 'Project ideas', true); id.classList.add('w4');
-    const top = ideaItems();
-    if (top.length) {
-      id.append(el('div', 'line', top[0].title), el('div', 'sub', `Top pick of ${top.length}${top[0].pitch ? ': ' + top[0].pitch : ''}`));
-    } else id.append(el('div', 'none', 'No project ideas yet.'));
+    // Project ideas and misc ideas: the first one not ticked off
+    const ideaTile = (name, label, data, none) => {
+      const b = tile(name, label, true), all = entriesOf(data), open = all.filter(i => !isDone(i));
+      if (open.length) b.append(el('div', 'line', open[0].title), el('div', 'none', open[0].pitch || ''), el('div', 'sub', `${open.length} of ${all.length} to go`));
+      else if (all.length) b.append(el('div', 'mid', 'All done'), el('div', 'sub', `${all.length} ticked off`));
+      else b.append(el('div', 'none', none));
+      return b;
+    };
+    const id = ideaTile('ideas', 'Project ideas', ideas, 'No project ideas yet.');
+    const mi = ideaTile('misc', 'Misc ideas', misc, 'Ideas from the reels you send land here.');
 
     // Courses
     const co = tile('courses', 'Courses');
@@ -624,14 +664,14 @@
     const cap = (control && control.daily_run_cap) || 30;
     sy.append(el('div', 'sub', `${runs} of ${cap} runs used today`));
     box.append(sy);
-    box.append(id);
+    box.append(id, mi);
   };
 
   // ---------- go ----------
   fromHash();
   (async () => {
-    const [dl, morning, feed, control, usage, courses, grades, cal, fit, idea] = await Promise.all(
-      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas'].map(load));
+    const [dl, morning, feed, control, usage, courses, grades, cal, fit, idea, more] = await Promise.all(
+      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas', 'misc'].map(load));
     if (dataProblem) banner(dataProblem);
     renderDeadlines(dl);
     renderMorning(morning);
@@ -639,6 +679,7 @@
     feedItems = arr(feed && feed.items).slice().sort((a, b) => parseDate(b.date) - parseDate(a.date));
     renderFeed();
     ideas = idea; renderIdeas();
+    misc = more; renderMisc();
     renderCourses(courses);
     gradesData = grades; renderGrades();
     calendar = cal; renderWeek();
