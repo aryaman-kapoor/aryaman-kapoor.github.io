@@ -327,6 +327,10 @@
       body.append(el('h3', '', 'How to build it'), ol);
     }
     part('How to try it', i.try);
+    if (arr(i.steps).length) {
+      const ol = el('ol'); i.steps.forEach(b => ol.append(el('li', '', String(b))));
+      body.append(el('h3', '', 'Steps'), ol);
+    }
     if (arr(i.settings).length) {
       const ul = el('ul', 'settings');
       i.settings.forEach(s => { const li = el('li'); li.append(el('b', '', (s && s.name) || ''), el('span', '', (s && s.value) || '')); ul.append(li); });
