@@ -15,6 +15,6 @@ Personal site for Aryaman Kapoor. Plain HTML, CSS and JavaScript on GitHub Pages
 
 1. Sign in with a password. The server only holds a scrypt hash of it.
 2. A new device gets a 6-digit code by text. After that the device is trusted for 30 days.
-3. Dashboard data lives in a separate private repo. The server reads it with a read-only token stored in Render.
+3. Dashboard data lives in a separate private repo. The server reaches it with a token for that one repo, stored in Render. It writes only `data/done.json`, the ticks on saved ideas.
 
 All secrets are set in the Render dashboard (see `render.yaml` for the names). None are committed.

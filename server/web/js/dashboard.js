@@ -302,15 +302,70 @@
   };
 
   // ---------- Project ideas and misc ideas ----------
-  // A tick is kept on this device. "done": true in the data file ticks an entry everywhere, until it's changed here.
+  // Ticks are kept on this device first, then synced through the server. The newest tick for each idea wins.
+  // "done": true in the data file is only the starting state.
   const DONE_KEY = 'dash-done-ideas';
-  const doneMap = () => { try { return JSON.parse(localStorage.getItem(DONE_KEY)) || {}; } catch (e) { return {}; } };
-  const isDone = i => { const m = doneMap(), k = String(i.id); return k in m ? m[k] === true : i.done === true; };
-  const setDone = (i, on) => { try { const m = doneMap(); m[String(i.id)] = on; localStorage.setItem(DONE_KEY, JSON.stringify(m)); } catch (e) {} };
+  let ticks = {};   // id -> { done, at, wait }; wait: not on the server yet
+  try {
+    Object.entries(JSON.parse(localStorage.getItem(DONE_KEY)) || {}).forEach(([k, v]) => {
+      ticks[k] = typeof v === 'boolean' ? { done: v, at: 1, wait: true } : v;   // ticks from before syncing have no time
+    });
+  } catch (e) {}
+  const keepTicks = () => { try { localStorage.setItem(DONE_KEY, JSON.stringify(ticks)); } catch (e) {} };
+  const isDone = i => { const t = ticks[String(i.id)]; return t ? t.done : i.done === true; };
+  const mergeTicks = theirs => {
+    let changed = false;
+    Object.entries(theirs || {}).forEach(([k, t]) => {
+      if (!t || typeof t.done !== 'boolean') return;
+      const mine = ticks[k];
+      if (mine && mine.wait && mine.at > t.at) return;
+      if (!mine || mine.done !== t.done) changed = true;
+      ticks[k] = { done: t.done, at: t.at };
+    });
+    keepTicks();
+    return changed;
+  };
+  const showTicks = () => {
+    document.querySelectorAll('.entry').forEach(li => {
+      const box = li.querySelector('.tick input'), t = ticks[li.dataset.id];
+      if (t) { box.checked = t.done; li.classList.toggle('done', t.done); }
+    });
+    renderHome();
+  };
+  const syncNote = msg => document.querySelectorAll('.sync-note').forEach(n => { n.textContent = msg; });
+  let sending = false, sendTimer = 0;
+  const sendTicks = async () => {
+    const wait = Object.entries(ticks).filter(([, t]) => t.wait).slice(0, 200);
+    if (sending || !wait.length) return;
+    sending = true;
+    let r = { ok: false };
+    try {
+      const res = await fetch('/api/done', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticks: Object.fromEntries(wait.map(([k, t]) => [k, { done: t.done, at: t.at }])) }) });
+      r = { ...(await res.json().catch(() => ({}))), ok: res.ok };
+    } catch (e) {}
+    sending = false;
+    if (!r.ok) { syncNote(r.error || "Couldn't sync your checkmarks. They're saved on this device and will sync later."); return; }
+    syncNote('');
+    wait.forEach(([k, t]) => { if (ticks[k] && ticks[k].at === t.at) delete ticks[k].wait; });
+    if (mergeTicks(r.ticks)) showTicks();
+    if (Object.values(ticks).some(t => t.wait)) sendTicks();
+  };
+  const setDone = (i, on) => {
+    ticks[String(i.id)] = { done: on, at: Date.now(), wait: true };
+    keepTicks();
+    clearTimeout(sendTimer); sendTimer = setTimeout(sendTicks, 500);   // a few quick ticks go as one save
+  };
+  const pullTicks = async () => {
+    const r = await get('/api/data/done');
+    if (r.ok && r.data && mergeTicks(r.data.ticks)) showTicks();
+    sendTicks();
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pullTicks(); });
   let ideas = null, misc = null;
   const entriesOf = data => arr(data && data.items).filter(i => i && i.id && i.title);
   const ideaEntry = (i, { rank, open }) => {
-    const li = el('li', 'entry');
+    const li = el('li', 'entry'); li.dataset.id = String(i.id);
     const det = el('details', 'idea'); det.open = open;
     const sum = el('summary');
     if (rank) sum.append(el('span', 'rank', String(rank)));
@@ -674,14 +729,15 @@
   // ---------- go ----------
   fromHash();
   (async () => {
-    const [dl, morning, feed, control, usage, courses, grades, cal, fit, idea, more] = await Promise.all(
-      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas', 'misc'].map(load));
+    const [dl, morning, feed, control, usage, courses, grades, cal, fit, idea, more, saved] = await Promise.all(
+      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas', 'misc', 'done'].map(load));
     if (dataProblem) banner(dataProblem);
     renderDeadlines(dl);
     renderMorning(morning);
     outfit = fit; renderOutfit();
     feedItems = arr(feed && feed.items).slice().sort((a, b) => parseDate(b.date) - parseDate(a.date));
     renderFeed();
+    mergeTicks(saved && saved.ticks);
     ideas = idea; renderIdeas();
     misc = more; renderMisc();
     renderCourses(courses);
@@ -690,6 +746,7 @@
     renderSystem(control, usage);
     homeData = { morning, control, usage, courses };
     renderHome();
+    sendTicks();
     await fetchTexts();
     renderHome();
   })();

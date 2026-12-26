@@ -35,5 +35,5 @@ services:
         value: "e8928d81-869d-4ad7-a3f0-081114560f13"
       - key: GH_DATA_REPO             # private data repo, as owner/name
         sync: false
-      - key: GH_DATA_TOKEN            # fine-grained token: that one repo, Contents read-only
+      - key: GH_DATA_TOKEN            # fine-grained token: that one repo, Contents read and write
         sync: false

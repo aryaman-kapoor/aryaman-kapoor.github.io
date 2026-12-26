@@ -8,7 +8,9 @@ device is remembered for 30 days by a signed cookie. Signing in still needs the
 password every time a session ends.
 
 The dashboard's data is NOT in this repo. It lives in a separate private
-GitHub repo that this server reads with a read-only token for that one repo.
+GitHub repo that this server reaches with a token for that one repo. The server
+writes one file there, data/done.json (the ticks on saved ideas); everything
+else it only reads. With a read-only token, ticks stay on each device.
 
 Environment variables (Render):
   DASH_PASSWORD_HASH   output of make_hash.py
@@ -17,7 +19,7 @@ Environment variables (Render):
   INKBOX_IDENTITY_ID   the assistant's identity id (default is baked in below)
   ALLOWED_NUMBER       the owner's phone, E.164 (also used by the webhook relay)
   GH_DATA_REPO         "owner/name" of the private data repo
-  GH_DATA_TOKEN        fine-grained token, Contents: read-only, that one repo
+  GH_DATA_TOKEN        fine-grained token, Contents: read and write, that one repo
   GH_DATA_BRANCH       default "main"
 Testing only: DATA_DIR (read data files from a folder), INKBOX_BASE, GH_API_BASE.
 """
@@ -43,7 +45,7 @@ log = logging.getLogger("dash")
 bp = Blueprint("dash", __name__)
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
-DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar", "outfit", "ideas", "misc"}
+DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar", "outfit", "ideas", "misc", "done"}
 DEFAULT_IDENTITY = "e8928d81-869d-4ad7-a3f0-081114560f13"
 
 SESSION_TTL = 12 * 3600          # a signed-in session lasts 12 hours
@@ -417,6 +419,103 @@ def api_data(name):
     except Exception as e:
         log.warning("data read failed for %s: %s", name, e)
         return jsonify(error="Couldn't load data."), 502
+
+
+# ---------- ticks on saved ideas (the only thing this server writes) ----------
+
+TICK_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
+_done_lock = threading.Lock()
+
+
+class ReadOnly(Exception):
+    """The data token isn't allowed to write."""
+
+
+def _merge_ticks(old, new):
+    """Newest tick per idea wins, so two devices can't undo each other with stale data."""
+    ticks = dict(old.get("ticks") or {}) if isinstance(old, dict) else {}
+    changed = False
+    for k, t in new.items():
+        cur = ticks.get(k)
+        if not isinstance(cur, dict) or t["at"] > cur.get("at", 0):
+            ticks[k] = t
+            changed = True
+    return ticks, changed
+
+
+def _github_done(method, body=None):
+    repo, token = cfg("GH_DATA_REPO"), cfg("GH_DATA_TOKEN")
+    if not (repo and token):
+        raise RuntimeError("not configured")
+    base, branch = cfg("GH_API_BASE", "https://api.github.com").rstrip("/"), cfg("GH_DATA_BRANCH", "main")
+    url = f"{base}/repos/{repo}/contents/data/done.json"
+    if method == "GET":
+        url += "?ref=" + urllib.parse.quote(branch)
+    req = urllib.request.Request(url, method=method, data=json.dumps({**body, "branch": branch}).encode() if body else None, headers={
+        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aryaman-dashboard"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return json.loads(resp.read())
+
+
+def _save_ticks(new):
+    def pack(ticks):
+        return {"updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "ticks": ticks}
+    local = cfg("DATA_DIR")
+    if local:
+        ticks, changed = _merge_ticks(_read_data("done"), new)
+        if changed:
+            with open(os.path.join(local, "done.json"), "w") as f:
+                json.dump(pack(ticks), f, indent=1)
+        return ticks
+    for attempt in range(4):
+        sha, old = None, None
+        try:
+            cur = _github_done("GET")
+            sha, old = cur["sha"], json.loads(base64.b64decode(cur["content"]))
+        except urllib.error.HTTPError as e:
+            if e.code != 404:   # 404: no ticks saved yet
+                raise
+        ticks, changed = _merge_ticks(old, new)
+        data = pack(ticks)
+        if changed:
+            body = {"message": "Update ticks", "content": base64.b64encode(json.dumps(data, indent=1).encode()).decode()}
+            if sha:
+                body["sha"] = sha
+            try:
+                _github_done("PUT", body)
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403, 404):
+                    raise ReadOnly()
+                if e.code in (409, 422) and attempt < 3:   # someone else pushed in between: read again and retry
+                    time.sleep(0.4 * (attempt + 1))
+                    continue
+                raise
+        _cache["done"] = (time.time() + 30, data)
+        return ticks
+
+
+@bp.post("/api/done")
+def api_done():
+    if not _signed_in():
+        return _need_login()
+    sent = (request.get_json(silent=True) or {}).get("ticks")
+    if not isinstance(sent, dict) or not 0 < len(sent) <= 200:
+        abort(400)
+    now, new = int(time.time() * 1000), {}
+    for k, t in sent.items():
+        at = t.get("at") if isinstance(t, dict) else None
+        if not TICK_ID.fullmatch(k) or type(at) is not int or not isinstance(t.get("done"), bool):
+            abort(400)
+        new[k] = {"done": t["done"], "at": max(1, min(at, now))}   # a fast clock can't win forever
+    try:
+        with _done_lock:
+            return jsonify(ticks=_save_ticks(new))
+    except ReadOnly:
+        return jsonify(error="Checkmarks are only saved on this device for now.", readonly=True), 503
+    except Exception as e:
+        log.warning("saving ticks failed: %s", e)
+        return jsonify(error="Couldn't sync your checkmarks. They're saved on this device and will sync later."), 502
 
 
 PHOTO_NAME = re.compile(r"[A-Za-z0-9_-]{1,100}\.jpg")
