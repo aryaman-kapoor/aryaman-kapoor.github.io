@@ -454,8 +454,17 @@ def _github_done(method, body=None):
     req = urllib.request.Request(url, method=method, data=json.dumps({**body, "branch": branch}).encode() if body else None, headers={
         "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "Content-Type": "application/json",
         "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aryaman-dashboard"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        return json.loads(resp.read())
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read())
+    except urllib.error.HTTPError as e:
+        # A renamed account or repo answers with a redirect. urllib follows it for reads but not for writes.
+        to = urllib.parse.urljoin(url, e.headers.get("Location") or "")
+        if e.code not in (301, 302, 307, 308) or not to.startswith(base + "/"):
+            raise
+        moved = urllib.request.Request(to, method=method, data=req.data, headers=dict(req.header_items()))
+        with urllib.request.urlopen(moved, timeout=15) as resp:
+            return json.loads(resp.read())
 
 
 def _save_ticks(new):
@@ -515,7 +524,8 @@ def api_done():
         return jsonify(error="Checkmarks are only saved on this device for now.", readonly=True), 503
     except Exception as e:
         log.warning("saving ticks failed: %s", e)
-        return jsonify(error="Couldn't sync your checkmarks. They're saved on this device and will sync later."), 502
+        why = f" (GitHub said {e.code})" if isinstance(e, urllib.error.HTTPError) else ""
+        return jsonify(error=f"Couldn't sync your checkmarks{why}. They're saved on this device and will sync later."), 502
 
 
 PHOTO_NAME = re.compile(r"[A-Za-z0-9_-]{1,100}\.jpg")
