@@ -87,7 +87,7 @@
     document.querySelectorAll('[role="tabpanel"]').forEach(p => {
       const on = p.id === 'p-' + name;
       p.hidden = !on;
-      if (on && changed) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
+      if (on && changed) { p.classList.remove('enter', 'from-left', 'from-right'); void p.offsetWidth; p.classList.add('enter'); }
     });
     $('title').textContent = TITLES[name];
     document.title = name === 'home' ? 'Dashboard' : `${TITLES[name]} · Dashboard`;
@@ -109,6 +109,51 @@
     e.preventDefault();
     openTab(tabs[n], { focus: true });
   });
+  // ---------- swipe between sections (phones) ----------
+  // Swipe left for the next section and right for the previous one, across tabs, in the order of the tab bar.
+  const VIEWS = tabs.flatMap(viewsOf);
+  const phone = matchMedia('(max-width:760px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
+  let drag = null, swallowUntil = 0;
+  const nextView = dx => VIEWS[VIEWS.indexOf(current) + (dx < 0 ? 1 : -1)];
+  const settle = () => { if (drag && drag.panel) { drag.panel.classList.remove('dragging'); drag.panel.style.transform = ''; } drag = null; };
+  document.addEventListener('touchstart', e => {
+    settle();
+    const t = e.touches[0];
+    // The screen edges belong to the phone's own back gesture.
+    if (!phone.matches || e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24) return;
+    if (e.target.closest('.rail, .fab') || !getSelection().isCollapsed) return;
+    drag = { x: t.clientX, y: t.clientY, at: Date.now(), dx: 0, panel: null };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!drag) return;
+    if (e.touches.length > 1) { settle(); return; }
+    const dx = e.touches[0].clientX - drag.x, dy = e.touches[0].clientY - drag.y;
+    if (!drag.panel) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.4) { drag = null; return; }   // it's a scroll
+      drag.panel = $('p-' + current);
+      drag.panel.classList.remove('enter', 'from-left', 'from-right');
+      drag.panel.classList.add('dragging');
+    }
+    drag.dx = dx;
+    if (!calm.matches) drag.panel.style.transform = `translateX(${dx * (nextView(dx) ? .6 : .15)}px)`;
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    if (!drag || !drag.panel) { drag = null; return; }
+    const { dx, at } = drag, quick = Date.now() - at < 300, to = nextView(dx);
+    swallowUntil = Date.now() + 400;
+    settle();
+    if (!to || Math.abs(dx) < (quick ? 40 : innerWidth * .25)) return;
+    select(to);
+    const p = $('p-' + to);
+    p.classList.remove('from-left', 'from-right');
+    p.classList.add(dx < 0 ? 'from-right' : 'from-left');
+    scrollTo(0, 0);
+  });
+  document.addEventListener('touchcancel', settle);
+  // A swipe that starts on a checkbox or link must not also tap it.
+  document.addEventListener('click', e => { if (Date.now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
+
   const fromHash = () => {
     const h = location.hash.slice(1);
     if (h.startsWith('item-')) { select('reading', { updateHash: false }); openFromHash(); }
