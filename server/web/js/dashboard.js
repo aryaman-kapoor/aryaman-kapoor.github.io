@@ -62,15 +62,24 @@
   // ---------- tabs ----------
   const hour = new Date().getHours();
   const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", reading: 'Reading', ideas: 'Project ideas', misc: 'Misc ideas', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
+  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", packing: 'Packing', reading: 'Reading', ideas: 'Project ideas', misc: 'Misc ideas', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
   const tabs = [...document.querySelectorAll('.tab')];
+  // A tab can hold a few views. Each view keeps its own #name, so older links still work.
+  const viewsOf = t => t.dataset.views.split(' ');
+  const tabOf = view => tabs.find(t => viewsOf(t).includes(view));
+  const lastView = {};   // tab -> the view you left it on
+  const subBtns = [...document.querySelectorAll('.sub button')];
   let current = null, textsLoaded = false;
   const select = (name, { focus = false, updateHash = true } = {}) => {
     if (!TITLES[name]) name = 'home';
     const changed = name !== current;
     current = name;
+    const group = tabOf(name);
+    lastView[group.dataset.tab] = name;
+    document.querySelectorAll('.sub').forEach(s => { s.hidden = s.dataset.group !== group.dataset.tab; });
+    subBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
     tabs.forEach(t => {
-      const on = t.dataset.tab === name;
+      const on = t === group;
       t.setAttribute('aria-selected', String(on));
       t.tabIndex = on ? 0 : -1;
       if (on && focus) t.focus();
@@ -86,17 +95,19 @@
     if (name === 'texts' && !textsLoaded) loadTexts();
     if (name === 'reading') markReadingSeen();
   };
-  tabs.forEach(t => t.addEventListener('click', () => select(t.dataset.tab)));
+  const openTab = (t, opts) => select(lastView[t.dataset.tab] || viewsOf(t)[0], opts);
+  tabs.forEach(t => t.addEventListener('click', () => openTab(t)));
+  subBtns.forEach(b => b.addEventListener('click', () => select(b.dataset.view)));
   document.querySelector('.tabs').addEventListener('keydown', e => {
     const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
-    const i = tabs.findIndex(t => t.dataset.tab === current);
+    const i = tabs.indexOf(tabOf(current));
     let n = -1;
     if (e.key in keys) n = (i + keys[e.key] + tabs.length) % tabs.length;
     else if (e.key === 'Home') n = 0;
     else if (e.key === 'End') n = tabs.length - 1;
     if (n < 0) return;
     e.preventDefault();
-    select(tabs[n].dataset.tab, { focus: true });
+    openTab(tabs[n], { focus: true });
   });
   const fromHash = () => {
     const h = location.hash.slice(1);
@@ -330,6 +341,7 @@
       const box = li.querySelector('.tick input'), t = ticks[li.dataset.id];
       if (t) { box.checked = t.done; li.classList.toggle('done', t.done); }
     });
+    paintPacking();
     renderHome();
   };
   const syncNote = msg => document.querySelectorAll('.sync-note').forEach(n => { n.textContent = msg; });
@@ -448,6 +460,68 @@
       });
       pills.append(b);
     });
+  };
+
+  // ---------- Packing ----------
+  // Ticks sync the same way as ideas. Item ids start with "pack-".
+  let packing = null;
+  const packItems = () => arr(packing && packing.sections).flatMap(s => arr(s && s.items)).filter(i => i && i.id && i.name);
+  const packTrip = () => {
+    const t = (packing && packing.trip) || {}, d = parseDate(t.leaves);
+    if (isNaN(d)) return { name: t.name || '', when: '' };
+    const a = new Date(), b = new Date(d); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0);
+    const days = Math.round((b - a) / 86400000);
+    return { name: t.name || '', when: `${fmtDay(d)} at ${fmtTime(d)}` + (days > 1 ? `, in ${days} days` : days === 1 ? ', tomorrow' : days === 0 ? ', today' : '') };
+  };
+  const paintPacking = () => {
+    const all = packItems(), n = all.filter(isDone).length;
+    if (!all.length) return;
+    $('packCount').textContent = `${n} of ${all.length} packed`;
+    $('packMeter').style.width = n / all.length * 100 + '%';
+    $('packReset').hidden = n === 0;
+    document.querySelectorAll('#packBody .ck').forEach(l => { const t = ticks[l.dataset.id]; if (t) l.querySelector('input').checked = t.done; });
+    document.querySelectorAll('#packBody .cat').forEach(s => {
+      const boxes = [...s.querySelectorAll('input')];
+      s.querySelector('.n').textContent = `${boxes.filter(x => x.checked).length} of ${boxes.length}`;
+    });
+  };
+  const renderPacking = () => {
+    const body = $('packBody'); body.replaceChildren();
+    const all = packItems();
+    $('packEmpty').hidden = all.length > 0;
+    $('packStamp').textContent = all.length ? stamp(packing.updated) : '';
+    if (!all.length) return;
+    const trip = packTrip(), head = el('div', 'pack-head'), info = el('div');
+    info.append(el('h2', 'ohead', trip.name || 'Packing list'));
+    if (trip.when) info.append(el('p', 'muted', trip.when));
+    const reset = el('button', 'btn btn-quiet btn-sm', 'Uncheck all'); reset.type = 'button'; reset.id = 'packReset';
+    let armed = 0;   // second tap within 4 seconds confirms
+    reset.addEventListener('click', () => {
+      if (!armed) { reset.textContent = 'Tap again to uncheck'; armed = setTimeout(() => { armed = 0; reset.textContent = 'Uncheck all'; }, 4000); return; }
+      clearTimeout(armed); armed = 0; reset.textContent = 'Uncheck all';
+      packItems().filter(isDone).forEach(i => setDone(i, false));
+      paintPacking(); renderHome();
+    });
+    head.append(info, reset);
+    const bar = el('div', 'meter'), fill = el('i'); fill.id = 'packMeter'; bar.append(fill);
+    const count = el('p', 'pack-count'); count.id = 'packCount';
+    const grid = el('div', 'pack-grid');
+    arr(packing.sections).forEach(s => {
+      const mine = arr(s && s.items).filter(i => i && i.id && i.name);
+      if (!mine.length) return;
+      const sec = el('section', 'cat'), h = el('h2'), ul = el('ul');
+      h.append(el('span', '', s.title || 'Other'), el('span', 'n'));
+      mine.forEach(i => {
+        const li = el('li'), l = el('label', 'ck'), box = el('input'), txt = el('span', '', i.name);
+        l.dataset.id = String(i.id); box.type = 'checkbox'; box.checked = isDone(i);
+        if (i.note) txt.append(el('small', '', i.note));
+        box.addEventListener('change', () => { setDone(i, box.checked); paintPacking(); renderHome(); });
+        l.append(box, txt); li.append(l); ul.append(li);
+      });
+      sec.append(h, ul); grid.append(sec);
+    });
+    body.append(head, count, bar, grid);
+    paintPacking();
   };
 
   // ---------- Courses ----------
@@ -609,11 +683,12 @@
 
   // ---------- Home ----------
   const ICONS = {};
-  tabs.forEach(t => { const svg = t.querySelector('svg'); if (svg) ICONS[t.dataset.tab] = svg.innerHTML; });
+  tabs.forEach(t => { ICONS[t.dataset.tab] = t.querySelector('svg').innerHTML; });
+  subBtns.forEach(b => { ICONS[b.dataset.view] = b.querySelector('svg').innerHTML; });
   const svgIcon = name => {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
-    s.innerHTML = ICONS[name] || ''; // our own markup, copied from the tab buttons
+    s.innerHTML = ICONS[name] || ''; // our own markup, copied from the tab and section buttons
     return s;
   };
   let homeData = {};
@@ -657,7 +732,7 @@
     box.append(today);
 
     // Outfit
-    const of = tile('outfit', "Today's outfit", true); of.classList.add('w4');
+    const of = tile('outfit', "Today's outfit", true);
     const oi = isToday(outfit) ? outfitItems() : [];
     if (oi.length) {
       of.append(el('div', 'line', outfit.headline || 'Picked from your closet'));
@@ -665,6 +740,15 @@
       of.append(el('div', 'sub', oi.map(i => i.name).join(', ')));
     } else of.append(el('div', 'mid', 'No pick yet'), el('div', 'sub', 'Arrives with the morning brief.'));
     box.append(of);
+
+    // Packing
+    const pk = tile('packing', 'Packing', true), pa = packItems(), pn = pa.filter(isDone).length;
+    if (pa.length) {
+      const trip = packTrip();
+      pk.append(el('div', 'mid', pn === pa.length ? 'All packed' : `${pn} of ${pa.length} packed`));
+      pk.append(el('div', 'sub', [trip.name, trip.when].filter(Boolean).join(' · ')));
+    } else pk.append(el('div', 'none', 'No packing list yet.'));
+    box.append(pk);
 
     // Grades
     const gr = tile('grades', 'Grades');
@@ -743,8 +827,8 @@
   // ---------- go ----------
   fromHash();
   (async () => {
-    const [dl, morning, feed, control, usage, courses, grades, cal, fit, idea, more, saved] = await Promise.all(
-      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas', 'misc', 'done'].map(load));
+    const [dl, morning, feed, control, usage, courses, grades, cal, fit, idea, more, pack, saved] = await Promise.all(
+      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas', 'misc', 'packing', 'done'].map(load));
     if (dataProblem) banner(dataProblem);
     renderDeadlines(dl);
     renderMorning(morning);
@@ -754,6 +838,7 @@
     mergeTicks(saved && saved.ticks);
     ideas = idea; renderIdeas();
     misc = more; renderMisc();
+    packing = pack; renderPacking();
     renderCourses(courses);
     gradesData = grades; renderGrades();
     calendar = cal; renderWeek();

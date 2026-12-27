@@ -9,7 +9,7 @@ password every time a session ends.
 
 The dashboard's data is NOT in this repo. It lives in a separate private
 GitHub repo that this server reaches with a token for that one repo. The server
-writes one file there, data/done.json (the ticks on saved ideas); everything
+writes one file there, data/done.json (the ticks on saved ideas and packing); everything
 else it only reads. With a read-only token, ticks stay on each device.
 
 Environment variables (Render):
@@ -45,7 +45,7 @@ log = logging.getLogger("dash")
 bp = Blueprint("dash", __name__)
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
-DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar", "outfit", "ideas", "misc", "done"}
+DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar", "outfit", "ideas", "misc", "packing", "done"}
 DEFAULT_IDENTITY = "e8928d81-869d-4ad7-a3f0-081114560f13"
 
 SESSION_TTL = 12 * 3600          # a signed-in session lasts 12 hours
@@ -421,7 +421,7 @@ def api_data(name):
         return jsonify(error="Couldn't load data."), 502
 
 
-# ---------- ticks on saved ideas (the only thing this server writes) ----------
+# ---------- ticks on saved ideas and packing (the only thing this server writes) ----------
 
 TICK_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 _done_lock = threading.Lock()

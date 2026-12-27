@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/site.css?v=1797499418">
-<link rel="stylesheet" href="/css/dashboard.css?v=1798247400">
+<link rel="stylesheet" href="/css/dashboard.css?v=1798339946">
 <script src="/js/mode-init.js?v=1797499418"></script>
 </head>
 <body>
@@ -30,53 +30,33 @@
     </button>
   <span class="rail-rule" aria-hidden="true"></span>
   <div class="tabs" role="tablist" aria-orientation="vertical">
-    <button class="tab" role="tab" id="tab-home" data-tab="home" aria-controls="p-home" aria-selected="true">
+    <button class="tab" role="tab" id="tab-home" data-tab="home" data-views="home" aria-controls="p-home" aria-selected="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>
       <span class="lbl">Home</span>
     </button>
-    <button class="tab" role="tab" id="tab-due" data-tab="due" aria-controls="p-due" aria-selected="false" tabindex="-1">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg>
-      <span class="lbl">Due</span><span class="chip" id="chipDue" hidden></span>
-    </button>
-    <button class="tab" role="tab" id="tab-week" data-tab="week" aria-controls="p-week" aria-selected="false" tabindex="-1">
+    <button class="tab" role="tab" id="tab-schedule" data-tab="schedule" data-views="due week morning" aria-controls="p-due p-week p-morning" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
-      <span class="lbl">Week</span>
+      <span class="lbl">Schedule</span><span class="chip" id="chipDue" hidden></span>
     </button>
-    <button class="tab" role="tab" id="tab-morning" data-tab="morning" aria-controls="p-morning" aria-selected="false" tabindex="-1">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 5v3M4.7 9.7l1.8 1.8M19.3 9.7l-1.8 1.8"/></svg>
-      <span class="lbl">Morning</span>
-    </button>
-    <button class="tab" role="tab" id="tab-outfit" data-tab="outfit" aria-controls="p-outfit" aria-selected="false" tabindex="-1">
+    <button class="tab" role="tab" id="tab-outfit" data-tab="outfit" data-views="outfit packing" aria-controls="p-outfit p-packing" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9V7.6a2 2 0 1 0-2-2M12 9l8.5 6.2a1.5 1.5 0 0 1-.9 2.8H4.4a1.5 1.5 0 0 1-.9-2.8z"/></svg>
       <span class="lbl">Outfit</span>
     </button>
-    <button class="tab" role="tab" id="tab-reading" data-tab="reading" aria-controls="p-reading" aria-selected="false" tabindex="-1">
+    <button class="tab" role="tab" id="tab-reading" data-tab="reading" data-views="reading" aria-controls="p-reading" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12v14H4zM16 9h4v8a2 2 0 0 1-4 2M7.5 9h5M7.5 13h5"/></svg>
       <span class="lbl">Reading</span><span class="chip" id="chipReading" hidden></span>
     </button>
-    <button class="tab" role="tab" id="tab-ideas" data-tab="ideas" aria-controls="p-ideas" aria-selected="false" tabindex="-1">
+    <button class="tab" role="tab" id="tab-ideas" data-tab="ideas" data-views="ideas misc" aria-controls="p-ideas p-misc" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2-3-3.4-3-7a6 6 0 0 1 12 0c0 3.6-3 5-3 7"/></svg>
-      <span class="lbl">Project ideas</span>
+      <span class="lbl">Ideas</span>
     </button>
-    <button class="tab" role="tab" id="tab-misc" data-tab="misc" aria-controls="p-misc" aria-selected="false" tabindex="-1">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.5L6 20V5a1 1 0 0 1 1-1z"/></svg>
-      <span class="lbl">Misc ideas</span>
-    </button>
-    <button class="tab" role="tab" id="tab-courses" data-tab="courses" aria-controls="p-courses" aria-selected="false" tabindex="-1">
+    <button class="tab" role="tab" id="tab-school" data-tab="school" data-views="courses grades" aria-controls="p-courses p-grades" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11.5V16c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8v-4.5"/></svg>
-      <span class="lbl">Courses</span>
+      <span class="lbl">School</span>
     </button>
-    <button class="tab" role="tab" id="tab-grades" data-tab="grades" aria-controls="p-grades" aria-selected="false" tabindex="-1">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>
-      <span class="lbl">Grades</span>
-    </button>
-    <button class="tab" role="tab" id="tab-texts" data-tab="texts" aria-controls="p-texts" aria-selected="false" tabindex="-1">
+    <button class="tab" role="tab" id="tab-assistant" data-tab="assistant" data-views="texts system" aria-controls="p-texts p-system" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H10l-5 4v-4H4z"/></svg>
-      <span class="lbl">Texts</span>
-    </button>
-    <button class="tab" role="tab" id="tab-system" data-tab="system" aria-controls="p-system" aria-selected="false" tabindex="-1">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg>
-      <span class="lbl">System</span>
+      <span class="lbl">Assistant</span>
     </button>
   </div>
 </nav>
@@ -87,8 +67,30 @@
       <p id="today" class="muted"></p>
       <h1 id="title">Home</h1>
     </div>
-
   </header>
+  <div class="subs" id="subs">
+    <div class="seg sub" role="group" aria-label="Schedule sections" data-group="schedule" hidden>
+      <button type="button" data-view="due" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg><span>Due</span></button>
+      <button type="button" data-view="week" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Week</span></button>
+      <button type="button" data-view="morning" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 5v3M4.7 9.7l1.8 1.8M19.3 9.7l-1.8 1.8"/></svg><span>Morning brief</span></button>
+    </div>
+    <div class="seg sub" role="group" aria-label="Outfit sections" data-group="outfit" hidden>
+      <button type="button" data-view="outfit" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9V7.6a2 2 0 1 0-2-2M12 9l8.5 6.2a1.5 1.5 0 0 1-.9 2.8H4.4a1.5 1.5 0 0 1-.9-2.8z"/></svg><span>Today</span></button>
+      <button type="button" data-view="packing" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7.5" width="14" height="12" rx="2.5"/><path d="M9 7.5V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2.5M9.2 13.6l2 2 3.6-3.8"/></svg><span>Packing</span></button>
+    </div>
+    <div class="seg sub" role="group" aria-label="Ideas sections" data-group="ideas" hidden>
+      <button type="button" data-view="ideas" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M9 17.5c0-2-3-3.4-3-7a6 6 0 0 1 12 0c0 3.6-3 5-3 7"/></svg><span>Projects</span></button>
+      <button type="button" data-view="misc" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.5L6 20V5a1 1 0 0 1 1-1z"/></svg><span>Misc</span></button>
+    </div>
+    <div class="seg sub" role="group" aria-label="School sections" data-group="school" hidden>
+      <button type="button" data-view="courses" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5zM6.5 11.5V16c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8v-4.5"/></svg><span>Courses</span></button>
+      <button type="button" data-view="grades" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Grades</span></button>
+    </div>
+    <div class="seg sub" role="group" aria-label="Assistant sections" data-group="assistant" hidden>
+      <button type="button" data-view="texts" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H10l-5 4v-4H4z"/></svg><span>Texts</span></button>
+      <button type="button" data-view="system" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg><span>System</span></button>
+    </div>
+  </div>
 
   <p class="banner" id="banner" role="status" hidden></p>
 
@@ -98,7 +100,7 @@
   </section>
 
   <!-- Due -->
-  <section class="panel glass" role="tabpanel" id="p-due" aria-labelledby="tab-due" hidden>
+  <section class="panel glass" role="tabpanel" id="p-due" aria-labelledby="tab-schedule" hidden>
     <div class="next" id="next" hidden>
       <p class="next-label">Next due</p>
       <p class="count" id="nextCount"></p>
@@ -111,7 +113,7 @@
   </section>
 
   <!-- Week -->
-  <section class="panel glass" role="tabpanel" id="p-week" aria-labelledby="tab-week" hidden>
+  <section class="panel glass" role="tabpanel" id="p-week" aria-labelledby="tab-schedule" hidden>
     <div class="week-bar">
       <div class="seg" role="group" aria-label="Change week">
         <button type="button" id="wkPrev" aria-label="Previous week">‹</button>
@@ -126,7 +128,7 @@
   </section>
 
   <!-- Morning -->
-  <section class="panel glass" role="tabpanel" id="p-morning" aria-labelledby="tab-morning" hidden>
+  <section class="panel glass" role="tabpanel" id="p-morning" aria-labelledby="tab-schedule" hidden>
     <div id="morningBody"></div>
     <p class="empty" id="morningEmpty" hidden>The morning brief is set up but paused until next semester. When it runs, it's texted to you each morning and the school part appears here.</p>
     <p class="stamp" id="morningStamp"></p>
@@ -138,6 +140,14 @@
     <p class="empty" id="outfitEmpty" hidden>No outfit yet. The morning brief picks one from your closet each day and puts it here.</p>
     <p class="closet-link"><a class="btn btn-quiet btn-sm" href="https://claude.ai/artifact/ACsBNfrujDPBruiCRoTeuZ" target="_blank" rel="noopener noreferrer">Open my closet</a></p>
     <p class="stamp" id="outfitStamp"></p>
+  </section>
+
+  <!-- Packing -->
+  <section class="panel glass" role="tabpanel" id="p-packing" aria-labelledby="tab-outfit" hidden>
+    <div id="packBody"></div>
+    <p class="empty" id="packEmpty" hidden>No packing list yet.</p>
+    <p class="stamp" id="packStamp"></p>
+    <p class="stamp sync-note" role="status"></p>
   </section>
 
   <!-- Reading -->
@@ -161,7 +171,7 @@
   </section>
 
   <!-- Misc ideas -->
-  <section class="panel glass" role="tabpanel" id="p-misc" aria-labelledby="tab-misc" hidden>
+  <section class="panel glass" role="tabpanel" id="p-misc" aria-labelledby="tab-ideas" hidden>
     <div class="pills" id="miscCats" role="group" aria-label="Show a category"></div>
     <div id="miscList"></div>
     <p class="empty" id="miscEmpty" hidden>Nothing saved yet. Ideas from the reels and TikToks you send show up here.</p>
@@ -170,14 +180,14 @@
   </section>
 
   <!-- Courses -->
-  <section class="panel glass" role="tabpanel" id="p-courses" aria-labelledby="tab-courses" hidden>
+  <section class="panel glass" role="tabpanel" id="p-courses" aria-labelledby="tab-school" hidden>
     <div class="courses" id="courses"></div>
     <p class="empty" id="coursesEmpty" hidden>No courses yet. Text the assistant "summarize week 5 of MATH 2405H" and it reads the file from your Drive folder "VT Courses" and adds it here.</p>
     <p class="stamp" id="coursesStamp"></p>
   </section>
 
   <!-- Grades -->
-  <section class="panel glass" role="tabpanel" id="p-grades" aria-labelledby="tab-grades" hidden>
+  <section class="panel glass" role="tabpanel" id="p-grades" aria-labelledby="tab-school" hidden>
     <div class="grades-bar">
       <p class="muted small">Goal for each course</p>
       <div class="seg" role="group" aria-label="Grade goal" id="goalSeg">
@@ -192,7 +202,7 @@
   </section>
 
   <!-- Texts -->
-  <section class="panel glass" role="tabpanel" id="p-texts" aria-labelledby="tab-texts" hidden>
+  <section class="panel glass" role="tabpanel" id="p-texts" aria-labelledby="tab-assistant" hidden>
     <div class="texts-bar">
       <p class="muted small">Your recent texts with the assistant</p>
       <button class="btn btn-quiet btn-sm" type="button" id="textsReload">Refresh</button>
@@ -202,7 +212,7 @@
   </section>
 
   <!-- System -->
-  <section class="panel glass" role="tabpanel" id="p-system" aria-labelledby="tab-system" hidden>
+  <section class="panel glass" role="tabpanel" id="p-system" aria-labelledby="tab-assistant" hidden>
     <div class="sys">
       <div class="sys-card">
         <p class="k">Automations</p>
@@ -237,6 +247,6 @@
 
 <script src="/js/theme.js?v=1797499418"></script>
 <script src="/js/garments.js?v=1797911000"></script>
-<script src="/js/dashboard.js?v=1798247400"></script>
+<script src="/js/dashboard.js?v=1798339946"></script>
 </body>
 </html>
