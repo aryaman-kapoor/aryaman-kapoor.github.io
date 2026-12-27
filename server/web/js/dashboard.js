@@ -69,9 +69,10 @@
   const tabOf = view => tabs.find(t => viewsOf(t).includes(view));
   const lastView = {};   // tab -> the view you left it on
   const subBtns = [...document.querySelectorAll('.sub button')];
-  let current = null, textsLoaded = false;
+  let current = null, textsLoaded = false, endGlide = null;
   const select = (name, { focus = false, updateHash = true } = {}) => {
     if (!TITLES[name]) name = 'home';
+    if (endGlide) endGlide();
     const changed = name !== current;
     current = name;
     const group = tabOf(name);
@@ -87,7 +88,7 @@
     document.querySelectorAll('[role="tabpanel"]').forEach(p => {
       const on = p.id === 'p-' + name;
       p.hidden = !on;
-      if (on && changed) { p.classList.remove('enter', 'from-left', 'from-right'); void p.offsetWidth; p.classList.add('enter'); }
+      if (on && changed) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
     });
     $('title').textContent = TITLES[name];
     document.title = name === 'home' ? 'Dashboard' : `${TITLES[name]} · Dashboard`;
@@ -112,47 +113,107 @@
   // ---------- swipe between sections (phones) ----------
   // Swipe left for the next section and right for the previous one, across tabs, in the order of the tab bar.
   const VIEWS = tabs.flatMap(viewsOf);
+  // The page follows the finger one to one with its neighbor beside it. On release it carries on at the finger's speed.
   const phone = matchMedia('(max-width:760px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
-  let drag = null, swallowUntil = 0;
-  const nextView = dx => VIEWS[VIEWS.indexOf(current) + (dx < 0 ? 1 : -1)];
-  const settle = () => { if (drag && drag.panel) { drag.panel.classList.remove('dragging'); drag.panel.style.transform = ''; } drag = null; };
+  const GAP = 20, EASE = 'cubic-bezier(.2, .8, .25, 1)';
+  let drag = null, frame = 0, swallowUntil = 0;
+  const neighbor = side => VIEWS[VIEWS.indexOf(current) + side];   // side: 1 next, -1 previous
+  const shift = (n, x, y = 0) => { n.style.transform = `translate3d(${x}px, ${y}px, 0)`; };
+  const pin = (n, r) => { n.classList.add('fly'); n.style.left = r.left + 'px'; n.style.top = r.top + 'px'; n.style.width = r.width + 'px'; };
+  const unpin = n => { n.classList.remove('fly', 'moving'); n.style.left = n.style.top = n.style.width = n.style.transform = ''; };
+  const peerAt = side => {
+    if (side in drag.peers) return drag.peers[side];
+    const name = neighbor(side);
+    if (!name) return (drag.peers[side] = null);
+    const n = $('p-' + name);
+    n.classList.remove('enter'); n.hidden = false;
+    pin(n, { left: drag.box.left, top: Math.max(drag.box.top, 16), width: drag.box.width });
+    n.classList.add('moving');
+    if (name === 'texts' && !textsLoaded) loadTexts();
+    return (drag.peers[side] = n);
+  };
+  const paintDrag = () => {
+    frame = 0;
+    if (!drag || !drag.panel) return;
+    const side = drag.dx < 0 ? 1 : -1, peer = peerAt(side), other = drag.peers[-side];
+    drag.x = peer ? drag.dx : drag.dx * .3;   // nothing further that way: resist
+    shift(drag.panel, drag.x);
+    if (peer) shift(peer, drag.x + side * drag.span);
+    if (other) shift(other, -side * drag.span * 2);
+  };
+  // Runs the closing motion. A new touch or a tab tap ends it at once, so quick swipes never wait.
+  const glide = (moves, ms, done) => {
+    const runs = moves.map(([n, from, to]) => n.animate(
+      [{ transform: `translate3d(${from[0]}px, ${from[1]}px, 0)` }, { transform: `translate3d(${to[0]}px, ${to[1]}px, 0)` }],
+      { duration: calm.matches ? 1 : ms, easing: EASE, fill: 'both' }));
+    let over = false;
+    const end = () => { if (over) return; over = true; endGlide = null; runs.forEach(r => r.cancel()); done(); };
+    endGlide = end;
+    runs[0].onfinish = end;
+  };
+  const release = go => {
+    if (frame) { cancelAnimationFrame(frame); paintDrag(); }
+    const { panel, peers, x, span, speed } = drag, side = x < 0 ? 1 : -1, peer = peers[side];
+    drag = null;
+    if (peers[-side]) { peers[-side].hidden = true; unpin(peers[-side]); }
+    const time = left => Math.round(Math.min(380, Math.max(200, left / Math.max(Math.abs(speed), .9) * 1.6)));
+    if (!go || !peer) {
+      const moves = [[panel, [x, 0], [0, 0]]];
+      if (peer) moves.push([peer, [x + side * span, 0], [side * span, 0]]);
+      glide(moves, 260, () => { unpin(panel); if (peer) { peer.hidden = true; unpin(peer); } });
+      return;
+    }
+    const was = panel.getBoundingClientRect(), from = peer.getBoundingClientRect();
+    unpin(peer); unpin(panel);
+    select(peer.id.slice(2));
+    peer.classList.remove('enter');
+    scrollTo({ top: 0, behavior: 'instant' });   // the site scrolls smoothly by default
+    const now = peer.getBoundingClientRect();
+    panel.hidden = false; pin(panel, was);
+    panel.classList.add('moving'); peer.classList.add('moving');
+    glide([[peer, [from.left - now.left, from.top - now.top], [0, 0]], [panel, [0, 0], [-side * (span - Math.abs(x)), 0]]],
+      time(span - Math.abs(x)), () => { unpin(peer); unpin(panel); panel.hidden = panel.id !== 'p-' + current; });
+  };
   document.addEventListener('touchstart', e => {
-    settle();
+    if (drag && drag.panel) release(false);
+    if (endGlide) endGlide();
+    drag = null; swallowUntil = 0;
     const t = e.touches[0];
     // The screen edges belong to the phone's own back gesture.
-    if (!phone.matches || e.touches.length > 1 || t.clientX < 24 || t.clientX > innerWidth - 24) return;
+    if (!phone.matches || e.touches.length > 1 || t.clientX < 20 || t.clientX > innerWidth - 20) return;
     if (e.target.closest('.rail, .fab') || !getSelection().isCollapsed) return;
-    drag = { x: t.clientX, y: t.clientY, at: Date.now(), dx: 0, panel: null };
+    drag = { x0: t.clientX, y0: t.clientY, dx: 0, x: 0, speed: 0, trail: [], peers: {}, panel: null };
   }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (!drag) return;
-    if (e.touches.length > 1) { settle(); return; }
-    const dx = e.touches[0].clientX - drag.x, dy = e.touches[0].clientY - drag.y;
+    if (e.touches.length > 1) { if (drag.panel) release(false); drag = null; return; }
+    const t = e.touches[0], dx = t.clientX - drag.x0, dy = t.clientY - drag.y0;
     if (!drag.panel) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 12) return;
-      if (Math.abs(dx) < Math.abs(dy) * 1.4) { drag = null; return; }   // it's a scroll
-      drag.panel = $('p-' + current);
-      drag.panel.classList.remove('enter', 'from-left', 'from-right');
-      drag.panel.classList.add('dragging');
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.1) { drag = null; return; }   // it's a scroll
+      const panel = $('p-' + current);
+      panel.classList.remove('enter'); panel.classList.add('moving');
+      drag.box = panel.getBoundingClientRect(); drag.span = drag.box.width + GAP; drag.panel = panel;
+      drag.x0 = t.clientX;   // start from here, so the page doesn't jump
+      return;
     }
-    drag.dx = dx;
-    if (!calm.matches) drag.panel.style.transform = `translateX(${dx * (nextView(dx) ? .6 : .15)}px)`;
+    drag.dx = Math.max(-drag.span, Math.min(drag.span, dx));
+    drag.trail.push([e.timeStamp, t.clientX]);
+    while (drag.trail.length > 2 && e.timeStamp - drag.trail[0][0] > 90) drag.trail.shift();
+    if (!frame) frame = requestAnimationFrame(paintDrag);
   }, { passive: true });
-  document.addEventListener('touchend', () => {
+  document.addEventListener('touchend', e => {
     if (!drag || !drag.panel) { drag = null; return; }
-    const { dx, at } = drag, quick = Date.now() - at < 300, to = nextView(dx);
-    swallowUntil = Date.now() + 400;
-    settle();
-    if (!to || Math.abs(dx) < (quick ? 40 : innerWidth * .25)) return;
-    select(to);
-    const p = $('p-' + to);
-    p.classList.remove('from-left', 'from-right');
-    p.classList.add(dx < 0 ? 'from-right' : 'from-left');
-    scrollTo(0, 0);
+    swallowUntil = Date.now() + 350;
+    const a = drag.trail[0], b = drag.trail[drag.trail.length - 1];
+    drag.speed = a && b[0] > a[0] && e.timeStamp - b[0] < 80 ? (b[1] - a[1]) / (b[0] - a[0]) : 0;   // px per ms; 0 if the finger stopped
+    const toward = drag.speed * Math.sign(drag.dx);
+    // A light flick is enough. Without one, a third of the way does it. Flicking back cancels.
+    release(drag.dx !== 0 && toward > -.15 && (toward > .2 || Math.abs(drag.dx) > drag.span * .33));
   });
-  document.addEventListener('touchcancel', settle);
+  document.addEventListener('touchcancel', () => { if (drag && drag.panel) release(false); drag = null; });
   // A swipe that starts on a checkbox or link must not also tap it.
-  document.addEventListener('click', e => { if (Date.now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
+  document.addEventListener('click', e => { if (Date.now() < swallowUntil && e.target.closest('.stage')) { e.preventDefault(); e.stopPropagation(); } }, true);
 
   const fromHash = () => {
     const h = location.hash.slice(1);
