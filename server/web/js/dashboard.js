@@ -96,7 +96,8 @@
     if (name === 'texts' && !textsLoaded) loadTexts();
     if (name === 'reading') markReadingSeen();
   };
-  const openTab = (t, opts) => select(lastView[t.dataset.tab] || viewsOf(t)[0], opts);
+  const viewToOpen = t => lastView[t.dataset.tab] || viewsOf(t)[0];
+  const openTab = (t, opts) => select(viewToOpen(t), opts);
   tabs.forEach(t => t.addEventListener('click', () => openTab(t)));
   subBtns.forEach(b => b.addEventListener('click', () => select(b.dataset.view)));
   document.querySelector('.tabs').addEventListener('keydown', e => {
@@ -110,14 +111,16 @@
     e.preventDefault();
     openTab(tabs[n], { focus: true });
   });
-  // ---------- swipe between sections (phones) ----------
-  // Swipe left for the next section and right for the previous one, across tabs, in the order of the tab bar.
-  const VIEWS = tabs.flatMap(viewsOf);
+  // ---------- swipe between tabs (phones) ----------
+  // Swipe left for the next tab and right for the previous one. The buttons at the top of a tab switch its sections.
   // The page follows the finger one to one with its neighbor beside it. On release it carries on at the finger's speed.
   const phone = matchMedia('(max-width:760px)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
   const GAP = 20, EASE = 'cubic-bezier(.2, .8, .25, 1)';
   let drag = null, frame = 0, swallowUntil = 0;
-  const neighbor = side => VIEWS[VIEWS.indexOf(current) + side];   // side: 1 next, -1 previous
+  const neighbor = side => {   // side: 1 next tab, -1 previous. Opens the same section as tapping that tab.
+    const t = tabs[tabs.indexOf(tabOf(current)) + side];
+    return t && viewToOpen(t);
+  };
   const shift = (n, x, y = 0) => { n.style.transform = `translate3d(${x}px, ${y}px, 0)`; };
   const pin = (n, r) => { n.classList.add('fly'); n.style.left = r.left + 'px'; n.style.top = r.top + 'px'; n.style.width = r.width + 'px'; };
   const unpin = n => { n.classList.remove('fly', 'moving'); n.style.left = n.style.top = n.style.width = n.style.transform = ''; };
