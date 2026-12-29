@@ -138,7 +138,7 @@ def _fire():
         _last_fire = time.time()
     when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     body = json.dumps({
-        "text": f"A new iMessage from your owner arrived around {when}. "
+        "text": f"Something new from your owner arrived around {when}, by iMessage or in data/asks.json. "
                 "Handle it now as described in your instructions."
     }).encode()
     req = urllib.request.Request(
@@ -180,6 +180,11 @@ def _schedule_fire():
         _timer.daemon = True
         _timer.start()
         return f"run in {delay:.0f}s"
+
+
+# The bar on the dashboard starts the same task as a text does.
+if FIRE_URL and FIRE_TOKEN:
+    dash.start_assistant = _schedule_fire
 
 
 # ---------- routes ----------

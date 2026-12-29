@@ -9,8 +9,10 @@ password every time a session ends.
 
 The dashboard's data is NOT in this repo. It lives in a separate private
 GitHub repo that this server reaches with a token for that one repo. The server
-writes one file there, data/done.json (the ticks on saved ideas and packing); everything
-else it only reads. With a read-only token, ticks stay on each device.
+writes two files there: data/done.json (the ticks on saved ideas and packing) and
+data/asks.json (sentences typed into the bar on Home, which the texting assistant
+reads and answers in the same file). Everything else it only reads. With a
+read-only token, ticks stay on each device and the bar says it can't send.
 
 Environment variables (Render):
   DASH_PASSWORD_HASH   output of make_hash.py
@@ -45,7 +47,7 @@ log = logging.getLogger("dash")
 bp = Blueprint("dash", __name__)
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
-DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar", "outfit", "ideas", "misc", "packing", "done"}
+DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar", "outfit", "ideas", "misc", "packing", "done", "asks"}
 DEFAULT_IDENTITY = "e8928d81-869d-4ad7-a3f0-081114560f13"
 
 SESSION_TTL = 12 * 3600          # a signed-in session lasts 12 hours
@@ -63,6 +65,7 @@ _sends = []
 _challenges = {}
 _cache = {}
 _textlog_params = None   # set once we learn this Inkbox key needs agent_identity_id
+start_assistant = None   # set by app.py: starts the texting assistant, or None if it isn't connected
 stats = {"logins": 0, "code_sent": 0, "send_errors": 0, "last_send_error": None, "blocked": 0}
 
 
@@ -398,10 +401,13 @@ def _read_data(name):
         with open(path, "rb") as f:
             return json.load(f)
     hit = _cache.get(name)
-    if hit and hit[0] > time.time():
+    fresh = name == "asks"   # the page is waiting for an answer
+    if hit and hit[0] > time.time() and not fresh:
         return hit[1]
     raw = _fetch_repo_file(f"{name}.json")
     data = json.loads(raw) if raw is not None else None
+    if fresh and hit and hit[1] != data:
+        _cache.clear()   # an answer often comes with changes to the other files
     _cache[name] = (time.time() + 30, data)
     return data
 
@@ -421,7 +427,7 @@ def api_data(name):
         return jsonify(error="Couldn't load data."), 502
 
 
-# ---------- ticks on saved ideas and packing (the only thing this server writes) ----------
+# ---------- ticks on saved ideas and packing ----------
 
 TICK_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 _done_lock = threading.Lock()
@@ -443,12 +449,12 @@ def _merge_ticks(old, new):
     return ticks, changed
 
 
-def _github_done(method, body=None):
+def _github_file(name, method, body=None):
     repo, token = cfg("GH_DATA_REPO"), cfg("GH_DATA_TOKEN")
     if not (repo and token):
         raise RuntimeError("not configured")
     base, branch = cfg("GH_API_BASE", "https://api.github.com").rstrip("/"), cfg("GH_DATA_BRANCH", "main")
-    url = f"{base}/repos/{repo}/contents/data/done.json"
+    url = f"{base}/repos/{repo}/contents/data/{name}.json"
     if method == "GET":
         url += "?ref=" + urllib.parse.quote(branch)
     req = urllib.request.Request(url, method=method, data=json.dumps({**body, "branch": branch}).encode() if body else None, headers={
@@ -480,7 +486,7 @@ def _save_ticks(new):
     for attempt in range(4):
         sha, old = None, None
         try:
-            cur = _github_done("GET")
+            cur = _github_file("done", "GET")
             sha, old = cur["sha"], json.loads(base64.b64decode(cur["content"]))
         except urllib.error.HTTPError as e:
             if e.code != 404:   # 404: no ticks saved yet
@@ -492,7 +498,7 @@ def _save_ticks(new):
             if sha:
                 body["sha"] = sha
             try:
-                _github_done("PUT", body)
+                _github_file("done", "PUT", body)
             except urllib.error.HTTPError as e:
                 if e.code in (401, 403, 404):
                     raise ReadOnly()
@@ -526,6 +532,74 @@ def api_done():
         log.warning("saving ticks failed: %s", e)
         why = f" (GitHub said {e.code})" if isinstance(e, urllib.error.HTTPError) else ""
         return jsonify(error=f"Couldn't sync your checkmarks{why}. They're saved on this device and will sync later."), 502
+
+
+# ---------- the bar on Home: a sentence for the texting assistant ----------
+# The sentence is saved first, then the assistant is started. It reads the file, does the work and
+# writes its answer next to the sentence, so nothing typed here travels in the start signal itself.
+
+ASK_MAX, ASKS_KEPT = 500, 30
+ASKS_WINDOW, ASKS_PER_WINDOW = 10 * 60, 10
+_ask_times = []
+
+
+def _with_ask(old, ask):
+    asks = [a for a in (old or {}).get("asks") or [] if isinstance(a, dict)]
+    return {"updated": ask["at"], "asks": (asks + [ask])[-ASKS_KEPT:]}
+
+
+def _save_ask(ask):
+    local = cfg("DATA_DIR")
+    if local:
+        data = _with_ask(_read_data("asks"), ask)
+        with open(os.path.join(local, "asks.json"), "w") as f:
+            json.dump(data, f, indent=1)
+        return
+    for attempt in range(4):
+        sha, old = None, None
+        try:
+            cur = _github_file("asks", "GET")
+            sha, old = cur["sha"], json.loads(base64.b64decode(cur["content"]))
+        except urllib.error.HTTPError as e:
+            if e.code != 404:   # 404: nothing asked yet
+                raise
+        data = _with_ask(old, ask)
+        body = {"message": "Ask the assistant", "content": base64.b64encode(json.dumps(data, indent=1).encode()).decode()}
+        if sha:
+            body["sha"] = sha
+        try:
+            _github_file("asks", "PUT", body)
+            return
+        except urllib.error.HTTPError as e:
+            if e.code not in (409, 422) or attempt == 3:
+                raise
+            time.sleep(0.4 * (attempt + 1))
+
+
+@bp.post("/api/ask")
+def api_ask():
+    if not _signed_in():
+        return _need_login()
+    sent = (request.get_json(silent=True) or {}).get("text")
+    text = " ".join(sent.split()) if isinstance(sent, str) else ""
+    if not text or len(text) > ASK_MAX:
+        return jsonify(error=f"Type a sentence of up to {ASK_MAX} characters."), 400
+    if start_assistant is None:
+        return jsonify(error="The assistant isn't connected."), 503
+    with _lock:
+        _prune(_ask_times, ASKS_WINDOW)
+        if len(_ask_times) >= ASKS_PER_WINDOW:
+            return jsonify(error="That's a lot at once. Wait a few minutes."), 429
+        _ask_times.append(time.time())
+    ask = {"id": secrets.token_hex(6), "text": text, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "status": "waiting", "reply": ""}
+    try:
+        with _done_lock:
+            _save_ask(ask)
+    except Exception as e:
+        log.warning("saving an ask failed: %s", e)
+        return jsonify(error="Couldn't send that. Try again, or text the assistant."), 502
+    start_assistant()
+    return jsonify(ask=ask)
 
 
 PHOTO_NAME = re.compile(r"[A-Za-z0-9_-]{1,100}\.jpg")

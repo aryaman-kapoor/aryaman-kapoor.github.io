@@ -7,28 +7,15 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/site.css?v=1797499418">
-<link rel="stylesheet" href="/css/dashboard.css?v=1798345613">
+<link rel="stylesheet" href="/css/dashboard.css?v=1798506000">
 <script src="/js/mode-init.js?v=1797499418"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<div class="field" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="sky" aria-hidden="true"></div>
 
 <nav class="rail glass" id="rail" aria-label="Dashboard sections">
-  <button class="mode-btn" id="modeBtn" type="button" aria-label="Switch to dark mode">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <mask id="moonCut"><rect x="-4" y="-4" width="32" height="32" fill="#fff"/><circle class="cut" r="7" fill="#000"/></mask>
-        <circle class="core" cx="12" cy="12" mask="url(#moonCut)"/>
-        <g class="rays">
-          <line x1="12" y1="1.5" x2="12" y2="3.5"/><line x1="12" y1="20.5" x2="12" y2="22.5"/>
-          <line x1="1.5" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22.5" y2="12"/>
-          <line x1="4.6" y1="4.6" x2="6" y2="6"/><line x1="18" y1="18" x2="19.4" y2="19.4"/>
-          <line x1="4.6" y1="19.4" x2="6" y2="18"/><line x1="18" y1="6" x2="19.4" y2="4.6"/>
-        </g>
-      </svg>
-    </button>
-  <span class="rail-rule" aria-hidden="true"></span>
   <div class="tabs" role="tablist" aria-orientation="vertical">
     <button class="tab" role="tab" id="tab-home" data-tab="home" data-views="home" aria-controls="p-home" aria-selected="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>
@@ -60,6 +47,24 @@
     </button>
   </div>
 </nav>
+<div class="tools">
+  <button class="mode-btn" id="modeBtn" type="button" aria-label="Switch to dark mode">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <mask id="moonCut"><rect x="-4" y="-4" width="32" height="32" fill="#fff"/><circle class="cut" r="7" fill="#000"/></mask>
+        <circle class="core" cx="12" cy="12" mask="url(#moonCut)"/>
+        <g class="rays">
+          <line x1="12" y1="1.5" x2="12" y2="3.5"/><line x1="12" y1="20.5" x2="12" y2="22.5"/>
+          <line x1="1.5" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22.5" y2="12"/>
+          <line x1="4.6" y1="4.6" x2="6" y2="6"/><line x1="18" y1="18" x2="19.4" y2="19.4"/>
+          <line x1="4.6" y1="19.4" x2="6" y2="18"/><line x1="18" y1="6" x2="19.4" y2="4.6"/>
+        </g>
+      </svg>
+    </button>
+  <button class="tool" id="signout" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>
+    <span class="lbl">Sign out</span>
+  </button>
+</div>
 
 <main id="main" class="stage">
   <header class="dash-head">
@@ -96,7 +101,14 @@
 
   <!-- Home -->
   <section class="home" role="tabpanel" id="p-home" aria-labelledby="tab-home">
-    <div class="bento" id="bento"></div>
+    <form class="ask" id="ask">
+      <label class="vh" for="askText">Tell Claude what to do, in one sentence</label>
+      <input id="askText" type="text" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Tell Claude what to do">
+      <button class="ask-mic" id="askMic" type="button" aria-label="Speak" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
+      <button class="ask-go" id="askGo" type="submit">Send</button>
+    </form>
+    <div class="ask-log" id="askLog" role="status" hidden></div>
+    <div class="cards" id="cards"></div>
   </section>
 
   <!-- Due -->
@@ -243,10 +255,8 @@
   </section>
 </main>
 
-<button class="fab" id="signout" type="button">Sign out</button>
-
 <script src="/js/theme.js?v=1797499418"></script>
 <script src="/js/garments.js?v=1797911000"></script>
-<script src="/js/dashboard.js?v=1798345613"></script>
+<script src="/js/dashboard.js?v=1798506000"></script>
 </body>
 </html>

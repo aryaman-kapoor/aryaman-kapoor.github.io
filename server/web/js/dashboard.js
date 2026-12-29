@@ -62,7 +62,7 @@
   // ---------- tabs ----------
   const hour = new Date().getHours();
   const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const TITLES = { home: greeting, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", packing: 'Packing', reading: 'Reading', ideas: 'Project ideas', misc: 'Misc ideas', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
+  const TITLES = { home: `${greeting}, Aryaman`, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", packing: 'Packing', reading: 'Reading', ideas: 'Project ideas', misc: 'Misc ideas', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
   const tabs = [...document.querySelectorAll('.tab')];
   // A tab can hold a few views. Each view keeps its own #name, so older links still work.
   const viewsOf = t => t.dataset.views.split(' ');
@@ -91,6 +91,7 @@
       if (on && changed) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
     });
     $('title').textContent = TITLES[name];
+    document.body.dataset.view = name;
     document.title = name === 'home' ? 'Dashboard' : `${TITLES[name]} · Dashboard`;
     if (updateHash && location.hash !== '#' + name && !location.hash.startsWith('#item-')) history.replaceState(null, '', '#' + name);
     if (name === 'texts' && !textsLoaded) loadTexts();
@@ -184,7 +185,7 @@
     const t = e.touches[0];
     // The screen edges belong to the phone's own back gesture.
     if (!phone.matches || e.touches.length > 1 || t.clientX < 20 || t.clientX > innerWidth - 20) return;
-    if (e.target.closest('.rail, .fab') || !getSelection().isCollapsed) return;
+    if (e.target.closest('.rail, .tools') || !getSelection().isCollapsed) return;
     drag = { x0: t.clientX, y0: t.clientY, dx: 0, x: 0, speed: 0, trail: [], peers: {}, panel: null };
   }, { passive: true });
   document.addEventListener('touchmove', e => {
@@ -791,171 +792,275 @@
 
 
   // ---------- Home ----------
-  const ICONS = {};
-  tabs.forEach(t => { ICONS[t.dataset.tab] = t.querySelector('svg').innerHTML; });
-  subBtns.forEach(b => { ICONS[b.dataset.view] = b.querySelector('svg').innerHTML; });
-  const svgIcon = name => {
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
-    s.innerHTML = ICONS[name] || ''; // our own markup, copied from the tab and section buttons
+  let homeData = {};
+  const SVG = 'http://www.w3.org/2000/svg';
+  const draw = (tag, attrs, ...kids) => {
+    const n = document.createElementNS(SVG, tag);
+    Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    n.append(...kids);
+    return n;
+  };
+  // A glass card. Its heading is the button, stretched over the card, so rows inside can have their own controls.
+  const homeCard = (name, label, note) => {
+    const c = el('section', 'card glass c-' + name), h = el('h2'), b = el('button', 'card-open', label);
+    b.type = 'button'; b.addEventListener('click', () => select(name));
+    h.append(b);
+    const top = el('div', 'card-top'); top.append(h);
+    if (note) top.append(el('span', 'note', note));
+    c.append(top);
+    return c;
+  };
+
+  // The day's clothes, drawn as one figure from the same garments the Outfit tab uses.
+  const LAYERS = ['coat', 'puffer', 'rain', 'jacket', 'blazer', 'hoodie', 'sweater', 'vest', 'shirt', 'polo', 'longsleeve', 'tee', 'tank'];
+  const figure = items => {
+    const one = types => types.map(t => items.find(i => i.type === t)).find(Boolean);
+    const part = (i, x, y, scale, flip) => {
+      const g = draw('g', { transform: `translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})` });
+      g.innerHTML = garment(String(i.type), String(i.color || ''), String(i.pattern || ''));   // our own drawing; colors are checked there
+      const s = g.firstElementChild; s.setAttribute('width', 120); s.setAttribute('height', 140);
+      return g;
+    };
+    const top = one(LAYERS), dress = one(['dress']), legs = one(['jeans', 'pants', 'sweats', 'shorts', 'skirt']);
+    const feet = one(['boots', 'sneakers', 'dressshoes', 'sandals']), hat = one(['beanie', 'cap']);
+    const s = draw('svg', { viewBox: '0 0 120 282', class: 'figure', 'aria-hidden': 'true' });
+    if (feet) s.append(part(feet, 71, 226, .44), part(feet, 49, 226, .44, true));
+    if (dress) s.append(part(dress, 0, 40, 1)); else if (legs) s.append(part(legs, 0, 112, 1));
+    if (top) s.append(part(top, 0, 14, 1));
+    if (hat) s.append(part(hat, 28.8, -16, .52));
     return s;
   };
-  let homeData = {};
-  const tile = (name, label, wide) => {
-    const b = el('button', 'tile glass' + (wide ? ' w2' : ''));
-    b.type = 'button';
-    b.addEventListener('click', () => select(name));
-    const h = el('div', 'th'); h.append(svgIcon(name), el('span', '', label), el('span', 'go', 'Open'));
-    b.append(h);
-    return b;
+
+  // One book per course. With none yet, three empty outlines hold the place.
+  const BOOKS = [['#861F41', '#F6EAEE', 62], ['#E5751F', '#170A10', 4], ['#E8DCC6', '#861F41', 38], ['#5E1530', '#F2A65A', 74], ['#C25E14', '#F6EAEE', 24], ['#F2A65A', '#5E1530', 50]];
+  const books = count => {
+    const n = Math.min(count, BOOKS.length) || 3, w = (82 - 2 * (n - 1)) / n;
+    const s = draw('svg', { viewBox: '0 0 82 250', class: 'books' + (count ? '' : ' none'), 'aria-hidden': 'true' });
+    BOOKS.slice(0, n).forEach(([cover, band, y], k) => {
+      const x = k * (w + 2) + 1, r = { x, y, width: w - 2, height: 248 - y, rx: 3.5 };
+      if (!count) { s.append(draw('rect', { ...r, class: 'ghost' })); return; }
+      s.append(draw('rect', { ...r, fill: cover, stroke: '#F6EAEE', 'stroke-opacity': .5, 'stroke-width': 1.4 }),
+        draw('path', { d: `M${x + 4} ${y + 16}h${w - 10}M${x + 4} ${y + 22}h${w - 10}M${x + 4} 230h${w - 10}`, stroke: band, 'stroke-width': 2 }));
+    });
+    return s;
   };
+
+  const eventsOn = key => arr(calendar && calendar.events).map(e => ({ e, s: parseDate(e && e.start), end: parseDate(e && e.end) })).filter(x => !isNaN(x.s) && dayKey(x.s) === key);
+  const duesOn = key => deadlines.filter(i => dayKey(parseDate(i.due)) === key);
+
+  const todayCard = () => {
+    const now = new Date(), key = dayKey(now), rows = [];
+    eventsOn(key).forEach(({ e, s, end }) => rows.push({ t: e.all_day ? 0 : +s, title: e.title || 'Event', when: e.all_day ? 'All day' : fmtTime(s), done: !e.all_day && (isNaN(end) ? s : end) < now }));
+    duesOn(key).forEach(i => { const d = parseDate(i.due); rows.push({ t: +d, title: i.title || 'Due', when: 'Due ' + fmtTime(d), done: i.done === true }); });
+    // The scheduled tasks that run today. Ticked only when the run is in the log.
+    const ran = task => arr(homeData.usage && homeData.usage.runs).some(r => r.task === task && dayKey(new Date(r.at)) === key);
+    const task = (id, title, h, m) => { const d = new Date(now); d.setHours(h, m, 0, 0); rows.push({ t: +d, title, when: fmtTime(d), done: ran(id) }); };
+    if (now.getDay() === 1) task('weekly-brief', 'AI and tech brief', 7, 3);
+    task('newsletter-digest', 'Newsletter digest', 20, 47);
+    rows.sort((a, b) => a.t - b.t);
+    const c = homeCard('week', 'Today', `${rows.filter(r => r.done).length} of ${rows.length} done`);
+    let from = Math.max(0, rows.findIndex(r => r.t >= now) - 2);
+    if (rows.every(r => r.t < now)) from = rows.length - 4;
+    from = Math.max(0, Math.min(from, rows.length - 4));
+    const shown = rows.slice(from, from + 4), ul = el('ul', 'rows');
+    const nowRow = () => { const li = el('li', 'now'); li.append(el('span', '', 'Now'), el('i'), el('span', '', fmtTime(now))); return li; };
+    let marked = false;
+    shown.forEach(r => {
+      if (!marked && r.t > now) { ul.append(nowRow()); marked = true; }
+      const li = el('li', r.done ? 'done' : ''); li.append(el('i', 'dot'), el('b', '', r.title), el('span', '', r.when));
+      if (r.done) li.append(el('span', 'vh', 'done'));
+      ul.append(li);
+    });
+    if (!marked) ul.append(nowRow());
+    c.append(ul);
+    const next = upcoming.find(i => parseDate(i.due) > now && dayKey(parseDate(i.due)) !== key);
+    if (next) c.append(el('p', 'note next-up', `Next due: ${next.title || 'Untitled'}, ${fmtDay(parseDate(next.due))}`));
+    return c;
+  };
+
+  const outfitCard = () => {
+    const c = homeCard('outfit', 'Outfit'), items = outfitItems();
+    c.classList.add('stand');
+    if (!items.length) { c.classList.add('bare'); c.append(el('p', 'note', 'No pick yet. It comes with the morning brief.')); return c; }
+    c.append(figure(items), el('p', 'lead', outfit.headline || 'From your closet'));
+    const w = outfit.weather || {}, d = parseDate(outfit.date);
+    if (!isToday(outfit)) { if (!isNaN(d)) c.append(el('p', 'note', `On ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`)); }
+    else if (num(w.hi) != null && num(w.lo) != null) c.append(el('p', 'note', `High ${Math.round(w.hi)}° Low ${Math.round(w.lo)}°`));
+    return c;
+  };
+
+  const gradesCard = () => {
+    const list = arr(gradesData && gradesData.courses).map(c => ({ name: c.name || c.id || 'Course', g: gradeOf(c) }));
+    const c = homeCard('grades', 'Grades', list.length ? `Goal ${{ 90: 'A', 80: 'B', 70: 'C' }[goal]}` : '');
+    if (!list.length) { c.append(el('p', 'lead', 'No grades yet'), el('p', 'note', 'Try “grade MATH 2405H quiz 3 92/100” in the bar.')); return c; }
+    const ul = el('ul', 'bars');
+    list.slice(0, 3).forEach(x => {
+      const li = el('li'), bar = el('i', 'bar'), fill = el('i');
+      fill.style.width = Math.max(0, Math.min(100, x.g || 0)) + '%'; bar.append(fill);
+      li.append(el('b', '', x.name), el('span', '', x.g == null ? '—' : pct(x.g)), bar);
+      ul.append(li);
+    });
+    c.append(ul);
+    if (list.length > 3) c.append(el('p', 'note', `+${list.length - 3} more`));
+    return c;
+  };
+
+  const readingCard = () => {
+    const fresh = unseenCount(), c = homeCard('reading', 'Reading', fresh ? `${fresh} new` : ''), i = feedItems[0];
+    if (!i) { c.append(el('p', 'note', 'Newsletter summaries land here each evening.')); return c; }
+    const d = parseDate(i.date);
+    c.append(el('p', 'lead', i.title || 'Untitled'), el('p', 'note', [i.kind === 'brief' ? 'Weekly brief' : (i.source || 'Newsletter'), isNaN(d) ? '' : fmtDay(d)].filter(Boolean).join(', ')));
+    return c;
+  };
+
+  const ideasCard = () => {
+    const a = entriesOf(misc), b = entriesOf(ideas), all = a.concat(b), left = () => `${all.filter(i => !isDone(i)).length} to go`;
+    const c = homeCard('misc', 'Ideas', all.length ? left() : '');
+    if (!all.length) { c.append(el('p', 'note', 'Ideas from the reels you send land here.')); return c; }
+    const openA = a.filter(i => !isDone(i)), openB = b.filter(i => !isDone(i));
+    const pick = openA.slice(0, Math.max(2, 4 - openB.length)).concat(openB).slice(0, 4);
+    if (!pick.length) { c.append(el('p', 'lead', 'All done')); return c; }
+    const ul = el('ul', 'rows');
+    pick.forEach(i => {
+      const li = el('li'), l = el('label', 'ck'), box = el('input');
+      box.type = 'checkbox'; box.setAttribute('aria-label', `Seen or done: ${i.title}`);
+      box.addEventListener('change', () => {   // stays in the list until the next visit, so a slip can be undone
+        setDone(i, box.checked); li.classList.toggle('done', box.checked);
+        c.querySelector('.note').textContent = left();
+        document.querySelectorAll('.entry').forEach(e => { if (e.dataset.id === String(i.id)) { e.querySelector('.tick input').checked = box.checked; e.classList.toggle('done', box.checked); } });
+      });
+      l.append(box); li.append(l, el('b', '', i.title), el('span', 'kind', i.category || 'Project'));
+      ul.append(li);
+    });
+    c.append(ul);
+    return c;
+  };
+
+  const coursesCard = () => {
+    const cs = arr(homeData.courses && homeData.courses.courses), c = homeCard('courses', 'Courses');
+    c.classList.add('stand');
+    c.append(books(cs.length), el('p', 'count-big', String(cs.length)));
+    const last = cs.flatMap(x => arr(x.materials)).sort((a, b) => parseDate(b.added) - parseDate(a.added))[0];
+    c.append(el('p', 'note', last ? (last.title || 'New summary') : cs.length ? 'No summaries yet' : 'None added yet'));
+    return c;
+  };
+
+  const strip = () => {
+    const box = el('div', 'card glass strip'), first = monday(0);
+    for (let k = 0; k < 14; k++) {
+      const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + k);
+      const key = dayKey(d), dues = duesOn(key).filter(i => !i.done).length, evs = eventsOn(key).length;
+      const b = el('button', 'sday' + (k ? '' : ' today')); b.type = 'button';
+      const name = k ? d.toLocaleDateString(undefined, { weekday: 'short' }) + (d.getDate() === 1 ? ', ' + d.toLocaleDateString(undefined, { month: 'short' }) : '') : 'Today';
+      const dots = el('span', 'dots');
+      for (let j = 0; j < Math.min(4, dues + evs); j++) dots.append(el('i', j < dues ? 'due' : ''));
+      b.append(el('span', '', name), el('b', '', String(d.getDate())), dots);
+      b.setAttribute('aria-label', `${fmtDay(d)}: ${evs} ${evs === 1 ? 'event' : 'events'}, ${dues} due`);
+      b.addEventListener('click', () => { weekOffset = Math.floor(Math.round((d - first) / 86400000) / 7); renderWeek(); select('week'); });
+      box.append(b);
+    }
+    return box;
+  };
+
   const renderHome = () => {
-    const box = $('bento'); box.replaceChildren();
-    const now = Date.now();
-    const { morning, control, usage, courses } = homeData;
-
-    // Due
-    const due = tile('due', 'Next due', true);
-    const n = upcoming.find(i => parseDate(i.due) > now);
-    if (n) {
-      const d = parseDate(n.due);
-      due.append(el('div', 'big', left(d - now)), el('div', 'line', n.title || 'Untitled'));
-      const week = upcoming.filter(i => parseDate(i.due) - now < 7 * 86400000).length;
-      due.append(el('div', 'sub', `${n.course ? n.course + ', ' : ''}${fmtDay(d)} at ${fmtTime(d)} · ${week} due this week`));
-    } else due.append(el('div', 'mid', 'All clear'), el('div', 'sub', 'Nothing due right now.'));
-    box.append(due);
-
-    // Today
-    const today = tile('week', 'Today', true);
-    const tk = dayKey(new Date());
-    const items = [];
-    arr(calendar && calendar.events).forEach(e => { const s = parseDate(e && e.start); if (!isNaN(s) && dayKey(s) === tk) items.push({ t: s, title: e.title || 'Event', when: e.all_day ? 'All day' : fmtTime(s) }); });
-    upcoming.forEach(i => { const d = parseDate(i.due); if (dayKey(d) === tk) items.push({ t: d, title: i.title || 'Due', when: 'Due ' + fmtTime(d) }); });
-    items.sort((a, b) => a.t - b.t);
-    if (items.length) {
-      const ul = el('ul');
-      items.slice(0, 4).forEach(x => { const li = el('li'); li.append(el('b', '', x.title), el('span', '', x.when)); ul.append(li); });
-      today.append(ul);
-      if (items.length > 4) today.append(el('div', 'sub', `+${items.length - 4} more`));
-    } else today.append(el('div', 'mid', 'Free day'), el('div', 'sub', 'Nothing on your calendar today.'));
-    box.append(today);
-
-    // Outfit
-    const of = tile('outfit', "Today's outfit", true);
-    const oi = isToday(outfit) ? outfitItems() : [];
-    if (oi.length) {
-      of.append(el('div', 'line', outfit.headline || 'Picked from your closet'));
-      const row = el('div', 'orow'); oi.slice(0, 6).forEach(i => row.append(garmentPic(i))); of.append(row);
-      of.append(el('div', 'sub', oi.map(i => i.name).join(', ')));
-    } else of.append(el('div', 'mid', 'No pick yet'), el('div', 'sub', 'Arrives with the morning brief.'));
-    box.append(of);
-
-    // Packing
-    const pk = tile('packing', 'Packing', true), pa = packItems(), pn = pa.filter(isDone).length;
-    if (pa.length) {
-      const trip = packTrip();
-      pk.append(el('div', 'mid', pn === pa.length ? 'All packed' : `${pn} of ${pa.length} packed`));
-      pk.append(el('div', 'sub', [trip.name, trip.when].filter(Boolean).join(' · ')));
-    } else pk.append(el('div', 'none', 'No packing list yet.'));
-    box.append(pk);
-
-    // Grades
-    const gr = tile('grades', 'Grades');
-    const gc = arr(gradesData && gradesData.courses);
-    if (gc.length) {
-      const ul = el('ul');
-      gc.slice(0, 4).forEach(c => { const g = gradeOf(c); const li = el('li'); li.append(el('b', '', c.name || c.id || 'Course'), el('span', g == null ? '' : 'pct', g == null ? '—' : pct(g))); ul.append(li); });
-      gr.append(ul);
-    } else gr.append(el('div', 'none', 'Text a score to start tracking.'));
-    box.append(gr);
-
-    // Reading
-    const rd = tile('reading', 'Reading');
-    if (feedItems.length) {
-      const fresh = unseenCount();
-      rd.append(el('div', 'line', feedItems[0].title || 'Untitled'));
-      rd.append(el('div', 'sub', fresh ? `${fresh} new` : (feedItems[0].kind === 'brief' ? 'Weekly brief' : (feedItems[0].source || 'Newsletter'))));
-    } else rd.append(el('div', 'none', 'Newsletter summaries land here each evening.'));
-    box.append(rd);
-
-    // Project ideas and misc ideas: the first one not ticked off
-    const ideaTile = (name, label, data, none) => {
-      const b = tile(name, label, true), all = entriesOf(data), open = all.filter(i => !isDone(i));
-      if (open.length) b.append(el('div', 'line', open[0].title), el('div', 'none', open[0].pitch || ''), el('div', 'sub', `${open.length} of ${all.length} to go`));
-      else if (all.length) b.append(el('div', 'mid', 'All done'), el('div', 'sub', `${all.length} ticked off`));
-      else b.append(el('div', 'none', none));
-      return b;
-    };
-    const id = ideaTile('ideas', 'Project ideas', ideas, 'No project ideas yet.');
-    const mi = ideaTile('misc', 'Misc ideas', misc, 'Ideas from the reels you send land here.');
-
-    // Courses
-    const co = tile('courses', 'Courses');
-    const cs = arr(courses && courses.courses);
-    if (cs.length) {
-      const mats = cs.flatMap(c => arr(c.materials).map(m => ({ ...m, course: c.name }))).sort((a, b) => parseDate(b.added) - parseDate(a.added));
-      co.append(el('div', 'mid', String(cs.length)));
-      co.append(el('div', 'sub', mats.length ? `Latest: ${mats[0].title || 'summary'}` : `${cs.length === 1 ? 'course' : 'courses'}, no summaries yet`));
-    } else co.append(el('div', 'none', 'Text "summarize week 5 of MATH 2405H" to add one.'));
-    box.append(co);
-
-    // Texts
-    const tx = tile('texts', 'Texts');
-    const last = (textCache || []).slice(-1)[0];
-    if (last) {
-      tx.append(el('div', 'quote', last.text || ''));
-      const d = parseDate(last.at);
-      tx.append(el('div', 'sub', `${last.dir === 'in' ? 'You' : 'Assistant'}${isNaN(d) ? '' : ', ' + fmtTime(d)}`));
-    } else tx.append(el('div', 'none', textFailed ? "Couldn't load texts." : textCache ? 'No texts yet.' : 'Loading…'));
-    box.append(tx);
-
-    // Morning
-    const mo = tile('morning', 'Morning brief', true);
-    const secs = arr(morning && morning.sections);
-    if (secs.length) {
-      const ul = el('ul');
-      secs.flatMap(s => arr(s.items)).slice(0, 3).forEach(t => { const li = el('li'); li.append(el('b', '', String(t))); ul.append(li); });
-      mo.append(ul);
-      mo.append(el('div', 'sub', stamp(morning.updated)));
-    } else mo.append(el('div', 'mid', 'Paused'), el('div', 'sub', 'Starts again with the semester.'));
-    box.append(mo);
-
-    // System
-    const sy = tile('system', 'System', true);
-    const paused = control && control.paused;
-    const st = el('div', 'mid'); st.append(el('span', 'dot' + (paused || !control ? ' off' : '')), document.createTextNode(control ? (paused ? 'Paused' : 'Running') : 'Unknown'));
-    sy.append(st);
-    const startDay = new Date(); startDay.setHours(0, 0, 0, 0);
-    const runs = arr(usage && usage.runs).filter(r => new Date(r.at) >= startDay).length;
-    const cap = (control && control.daily_run_cap) || 30;
-    sy.append(el('div', 'sub', `${runs} of ${cap} runs used today`));
-    box.append(sy);
-    box.append(id, mi);
+    if ($('cards').contains(document.activeElement) && document.activeElement.type === 'checkbox') return;
+    $('cards').replaceChildren(todayCard(), outfitCard(), gradesCard(), readingCard(), ideasCard(), coursesCard(), strip());
   };
+  setInterval(() => { if (!document.hidden && current === 'home' && homeData.usage !== undefined) renderHome(); }, 60000);
+
+  // ---------- The bar on Home: a sentence for the texting assistant ----------
+  // The server saves it and starts the assistant, which does the work and writes its answer back.
+  let askTimer = 0, asking = null;
+  const showAsk = (a, problem) => {
+    const box = $('askLog'); box.replaceChildren(); box.hidden = !a && !problem;
+    if (box.hidden) return;
+    const waiting = a && a.status === 'waiting', slow = waiting && Date.now() - parseDate(a.at) > 4 * 60000;
+    if (a) box.append(el('p', 'said', a.text || ''));
+    box.append(el('p', 'answer' + (waiting && !slow ? ' busy' : ''), problem || (slow ? "Still waiting. The answer shows here when it's ready." : waiting ? 'Working on it. This usually takes a minute or two.' : a.reply || 'Done.')));
+    if (!waiting) {
+      const x = el('button', 'ask-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Dismiss');
+      x.addEventListener('click', () => { if (a) askHidden.add([a.id]); showAsk(null); $('askText').focus(); });
+      box.append(x);
+    }
+  };
+  const askHidden = seenStore('dash-hidden-asks');
+  const checkAsks = async () => {
+    clearTimeout(askTimer);
+    const r = await get('/api/data/asks');
+    const last = arr(r.ok && r.data && r.data.asks).slice(-1)[0];
+    if (r.ok && last && Date.now() - parseDate(last.at) < 24 * 3600000 && !askHidden.has(last.id)) {
+      const answered = asking === last.id && last.status !== 'waiting';
+      if (last.status === 'waiting') asking = last.id;
+      showAsk(last);
+      if (answered) { asking = null; await loadAll(); }
+    }
+    if (asking && !document.hidden) {
+      const age = last ? Date.now() - parseDate(last.at) : 0;
+      if (age < 60 * 60000) askTimer = setTimeout(checkAsks, age < 4 * 60000 ? 6000 : 30000);
+    }
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && asking) checkAsks(); });
+  $('ask').addEventListener('submit', async e => {
+    e.preventDefault();
+    const field = $('askText'), text = field.value.trim(), go = $('askGo');
+    if (!text || go.disabled) { field.focus(); return; }
+    go.disabled = true;
+    let r = { ok: false };
+    try {
+      const res = await fetch('/api/ask', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      if (res.status === 401) { location.href = '/login'; return; }
+      r = { ...(await res.json().catch(() => ({}))), ok: res.ok };
+    } catch (err) {}
+    go.disabled = false;
+    if (!r.ok) { showAsk(null, r.error || "Couldn't reach the server. Your sentence is still in the bar."); return; }
+    field.value = ''; field.blur();
+    asking = r.ask.id; showAsk(r.ask);
+    clearTimeout(askTimer); askTimer = setTimeout(checkAsks, 15000);
+  });
+  // The microphone shows only where the browser can turn speech into text.
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (Speech) {
+    const mic = $('askMic'); let ear = null;
+    mic.hidden = false;
+    mic.addEventListener('click', () => {
+      if (ear) { ear.stop(); return; }
+      ear = new Speech(); ear.lang = navigator.language || 'en-US'; ear.interimResults = true;
+      ear.onresult = ev => { $('askText').value = [...ev.results].map(x => x[0].transcript).join(''); };
+      ear.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') showAsk(null, 'The microphone is blocked for this site in your browser settings.'); };
+      ear.onend = () => { ear = null; mic.setAttribute('aria-pressed', 'false'); };
+      mic.setAttribute('aria-pressed', 'true');
+      try { ear.start(); } catch (err) { ear.onend(); }
+    });
+  }
 
   // ---------- go ----------
+  const NAMES = ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas', 'misc', 'packing', 'done'];
+  const loadAll = async () => {
+    dataProblem = '';
+    const got = await Promise.all(NAMES.map(load));
+    const d = Object.fromEntries(NAMES.map((n, i) => [n, got[i]]));
+    banner(dataProblem);
+    renderDeadlines(d.deadlines);
+    renderMorning(d.morning);
+    outfit = d.outfit; renderOutfit();
+    feedItems = arr(d.feed && d.feed.items).slice().sort((a, b) => parseDate(b.date) - parseDate(a.date));
+    renderFeed();
+    mergeTicks(d.done && d.done.ticks);
+    ideas = d.ideas; renderIdeas();
+    misc = d.misc; renderMisc();
+    packing = d.packing; renderPacking();
+    renderCourses(d.courses);
+    gradesData = d.grades; renderGrades();
+    calendar = d.calendar; renderWeek();
+    renderSystem(d.control, d.usage);
+    homeData = { usage: d.usage, courses: d.courses };
+    renderHome();
+  };
   fromHash();
   (async () => {
-    const [dl, morning, feed, control, usage, courses, grades, cal, fit, idea, more, pack, saved] = await Promise.all(
-      ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas', 'misc', 'packing', 'done'].map(load));
-    if (dataProblem) banner(dataProblem);
-    renderDeadlines(dl);
-    renderMorning(morning);
-    outfit = fit; renderOutfit();
-    feedItems = arr(feed && feed.items).slice().sort((a, b) => parseDate(b.date) - parseDate(a.date));
-    renderFeed();
-    mergeTicks(saved && saved.ticks);
-    ideas = idea; renderIdeas();
-    misc = more; renderMisc();
-    packing = pack; renderPacking();
-    renderCourses(courses);
-    gradesData = grades; renderGrades();
-    calendar = cal; renderWeek();
-    renderSystem(control, usage);
-    homeData = { morning, control, usage, courses };
-    renderHome();
+    await loadAll();
     sendTicks();
-    await fetchTexts();
-    renderHome();
+    checkAsks();
+    fetchTexts();
   })();
 })();
