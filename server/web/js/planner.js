@@ -26,8 +26,7 @@ window.Planner = (() => {
 
   // ---------- dates ----------
   // Weeks run Monday to Sunday and belong to the year their Sunday is in, so week 1 holds January 1.
-  let example = false;
-  const now = () => example ? new Date(2027, 3, 15, 10, 30) : new Date();
+  const now = () => new Date();
   const pad = n => String(n).padStart(2, '0');
   const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const day = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
@@ -47,17 +46,15 @@ window.Planner = (() => {
 
   // ---------- records ----------
   const STORE = 'dash-plan';
-  let mine = {}, recs = mine;
-  try { mine = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) {}
-  recs = mine;
-  const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch (e) {} };
+  let recs = {};
+  try { recs = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) {}
+  const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(recs)); } catch (e) {} };
   const id = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const get = i => recs[i] && !recs[i].del ? recs[i] : null;
   const all = k => Object.entries(recs).filter(([, r]) => r && r.k === k && !r.del).map(([i, r]) => ({ id: i, ...r }));
   const put = (i, change) => {
     const { wait, ...old } = recs[i] || {};
     recs[i] = { ...old, ...change, at: Math.max(Date.now(), (old.at || 0) + 1) };
-    if (example) return;
     recs[i].wait = true;
     keep();
     clearTimeout(sendTimer); sendTimer = setTimeout(send, 1200);   // a few quick changes go as one save
@@ -66,9 +63,9 @@ window.Planner = (() => {
     let changed = false;
     Object.entries(theirs || {}).forEach(([i, r]) => {
       if (!r || typeof r.at !== 'number') return;
-      const m = mine[i];
+      const m = recs[i];
       if (m && m.at >= r.at) return;
-      mine[i] = r; changed = true;
+      recs[i] = r; changed = true;
     });
     if (changed) keep();
     return changed;
@@ -78,7 +75,7 @@ window.Planner = (() => {
   const send = () => {
     clearTimeout(sendTimer);
     if (sending) return sending.then(send);
-    const wait = Object.entries(mine).filter(([, r]) => r.wait).slice(0, 100);
+    const wait = Object.entries(recs).filter(([, r]) => r.wait).slice(0, 100);
     if (!wait.length) return Promise.resolve(true);
     sending = (async () => {
       let r = { ok: false };
@@ -92,17 +89,17 @@ window.Planner = (() => {
       note('');
       let news = false;
       wait.forEach(([i, was]) => {
-        if (mine[i].at !== was.at) return;   // changed again while this was on its way
+        if (recs[i].at !== was.at) return;   // changed again while this was on its way
         const got = r.records[i];
         if (got && got.at > was.at) news = true;
-        mine[i] = got || mine[i]; delete mine[i].wait;
+        recs[i] = got || recs[i]; delete recs[i].wait;
       });
       keep();
       if (news) refresh();
       return true;
     })();
     const ok = sending;
-    return ok.then(good => { sending = null; return good && Object.values(mine).some(r => r.wait) ? send() : good; });
+    return ok.then(good => { sending = null; return good && Object.values(recs).some(r => r.wait) ? send() : good; });
   };
   const load = data => { if (merge(data && data.records)) refresh(); send(); };
   const pull = async () => {
@@ -111,11 +108,11 @@ window.Planner = (() => {
       if (r.ok) load((await r.json()).data);
     } catch (e) {}
   };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (Object.values(mine).some(r => r.wait)) send(); } else pull(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (Object.values(recs).some(r => r.wait)) send(); } else pull(); });
   // Signing out leaves nothing behind on this device, unless something hasn't been saved yet.
   const forget = async () => {
     const safe = await Promise.race([send(), new Promise(r => setTimeout(r, 6000, false))]);
-    if (safe && !Object.values(mine).some(r => r.wait)) try { localStorage.removeItem(STORE); } catch (e) {}
+    if (safe && !Object.values(recs).some(r => r.wait)) try { localStorage.removeItem(STORE); } catch (e) {}
   };
 
   // ---------- what the numbers mean ----------
@@ -146,10 +143,8 @@ window.Planner = (() => {
     return { done: done + tasksDone, of: habitsOnly && plus(mon, 6) < now() ? 0 : of + tasks, open: tasks - tasksDone, tasks };
   };
   let dues = [], events = [];
-  const exampleDues = [['English essay', 'ENGL 1106', 16, 23], ['MATH 2405H final', 'MATH 2405H', 26, 10], ['Project 4', 'CS 2114', 30, 23]].map(([title, course, d, h]) => ({ title, course, due: new Date(2027, 3, d, h) }));
-  const dueList = () => example ? exampleDues : dues;
   const nextDue = () => {
-    const list = dueList().filter(i => !i.done).map(i => ({ ...i, due: new Date(i.due) }));
+    const list = dues.filter(i => !i.done).map(i => ({ ...i, due: new Date(i.due) }));
     all('goal').forEach(g => { if (g.by && goalPct(g.id) < 100) list.push({ title: g.t, due: day(g.by) }); });
     return list.filter(i => key(i.due) >= today()).sort((a, b) => a.due - b.due)[0];
   };
@@ -369,7 +364,6 @@ window.Planner = (() => {
     } else {
       top.append(el('div', 'hero-l', el('p', 'plabel', 'Next'), el('p', 'pbig', 'What’s the one thing for today?'),
         el('p', 'pmeta', 'Add it below. Link it to a goal and the goal moves when you tick it.')));
-      if (!example && !goals().length && !all('task').length) top.append(el('div', 'hero-r', btn('btn btn-primary btn-sm', 'See an example plan', startExample)));
     }
     box.append(top);
     const rest = list.filter(t => t !== hero), tasks = el('section', 'glass pcard', el('h2', '', rest.length ? 'Also today' : 'Tasks'));
@@ -377,9 +371,9 @@ window.Planner = (() => {
     const pick = goals().length ? el('select', 'pgoal') : null;
     if (pick) { pick.setAttribute('aria-label', 'Goal for the new task'); goalOptions().forEach(([v, t]) => { const o = el('option', '', t); o.value = v; pick.append(o); }); pick.value = PAGES.today.goal || ''; pick.addEventListener('change', () => { PAGES.today.goal = pick.value; }); }
     tasks.append(keyed(addBox('Add a task for today', v => { newTask(v, d, pick && pick.value); refresh(true); }, pick), 'today'));
-    const late = all('task').filter(t => t.d && t.d < d && !t.done && !t.past);
+    const late = all('task').filter(t => t.d && t.d < d && !t.done);
     if (late.length) tasks.append(el('p', 'plate', el('span', '', `${plural(late.length, 'task')} left from earlier days`), btn('btn btn-quiet btn-sm', 'Move to today', () => { late.forEach((t, i) => put(t.id, { d, o: Date.now() + i })); refresh(true); })));
-    if (!example) events.filter(e => key(new Date(e.start)) === d).slice(0, 5).forEach(e => tasks.append(el('p', 'pevent', el('b', '', e.title || 'Event'), el('span', '', e.all_day ? 'All day' : new Date(e.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))));
+    events.filter(e => key(new Date(e.start)) === d).slice(0, 5).forEach(e => tasks.append(el('p', 'pevent', el('b', '', e.title || 'Event'), el('span', '', e.all_day ? 'All day' : new Date(e.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))));
     box.append(tasks, habitTiles(hs, d));
     const n = get('note-' + d), line = el('section', 'glass pcard'), i = el('input');
     i.type = 'text'; i.maxLength = 300; i.id = 'oneLine'; i.placeholder = 'What happened, in a sentence'; i.value = (n && n.line) || '';
@@ -427,12 +421,8 @@ window.Planner = (() => {
       const d = plus(mon, i), k = key(d), list = tasksOn(k), col = el('section', 'wday glass' + (k === today() ? ' now' : ''));
       col.dataset.day = k; col.style.setProperty('--i', i);
       const stack = el('div', 'wstack');
-      if (!example) {
-        events.filter(e => key(new Date(e.start)) === k).forEach(e => stack.append(el('p', 'wev', el('b', '', e.title || 'Event'), el('span', '', e.all_day ? 'All day' : new Date(e.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))));
-      }
-      {
-        dueList().filter(e => !e.done && key(new Date(e.due)) === k).forEach(e => stack.append(el('p', 'wev due', el('b', '', e.title || 'Due'), el('span', '', ['Due', e.course].filter(Boolean).join(', ')))));
-      }
+      events.filter(e => key(new Date(e.start)) === k).forEach(e => stack.append(el('p', 'wev', el('b', '', e.title || 'Event'), el('span', '', e.all_day ? 'All day' : new Date(e.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))));
+      dues.filter(e => !e.done && key(new Date(e.due)) === k).forEach(e => stack.append(el('p', 'wev due', el('b', '', e.title || 'Due'), el('span', '', ['Due', e.course].filter(Boolean).join(', ')))));
       list.forEach(t => {
         const row = taskRow(t, goalName(t.g)); row.classList.add('wtask');
         dragging(row, {
@@ -600,7 +590,7 @@ window.Planner = (() => {
   let offers = null;
   const plan = (mon, answers) => {
     const next = plus(mon, 7), load = Array(7).fill(0), out = [], had = new Set();
-    for (let i = 0; i < 7; i++) load[i] = tasksOn(key(plus(next, i))).length + dueList().filter(e => key(new Date(e.due)) === key(plus(next, i))).length;
+    for (let i = 0; i < 7; i++) load[i] = tasksOn(key(plus(next, i))).length + dues.filter(e => key(new Date(e.due)) === key(plus(next, i))).length;
     const add = (t, why, rec, last = 7) => { const name = t.trim().slice(0, 200); if (!name || had.has(name.toLowerCase())) return; had.add(name.toLowerCase()); let b = 0; for (let i = 1; i < last; i++) if (load[i] < load[b]) b = i; load[b]++; out.push({ t: name, why, rec, d: b, on: true }); };
     all('task').filter(t => t.d >= key(next) && t.d <= key(plus(next, 6))).forEach(t => had.add(t.t.toLowerCase()));
     String(answers[4] || '').split(/\n|;/).slice(0, 5).forEach(t => add(t.replace(/^\s*(\d+[.)]|[-•])\s*/, ''), 'From your top 3', null, 5));
@@ -684,8 +674,8 @@ window.Planner = (() => {
     });
     let words = 0;
     tiles.forEach((t, n) => {
-      const b = el('div', 'vtile v' + n % 7 + (t.img || t.src ? '' : ' word c' + words++ % 4)); b.dataset.id = t.id; b.tabIndex = 0; b.setAttribute('role', 'button'); b.setAttribute('aria-label', t.t || 'Picture');
-      if (t.img || t.src) { const i = el('img'); i.src = t.src || '/api/board/' + t.img; i.alt = t.t || ''; i.draggable = false; b.append(i); }
+      const b = el('div', 'vtile v' + n % 7 + (t.img ? '' : ' word c' + words++ % 4)); b.dataset.id = t.id; b.tabIndex = 0; b.setAttribute('role', 'button'); b.setAttribute('aria-label', t.t || 'Picture');
+      if (t.img) { const i = el('img'); i.src = '/api/board/' + t.img; i.alt = t.t || ''; i.draggable = false; b.append(i); }
       if (t.t) b.append(el('span', '', t.t));
       const open = () => sheet(t.img ? 'Picture' : 'Word', [['t', t.img ? 'Caption' : 'Word', 'text', t.t]], v => { if (v.t || t.img) { put(t.id, v); refresh(); } }, () => drop(t.id, 'Tile'));
       b.addEventListener('click', open); b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
@@ -698,7 +688,7 @@ window.Planner = (() => {
       } });
       grid.append(b);
     });
-    const add = el('div', 'vadd', btn('btn btn-primary btn-sm', 'Add pictures', () => example ? toast('Pictures are for your own plan') : pick.click()), pick, keyed(addBox('Add a word, like Career', v => { put(id('v'), { k: 'tile', t: v, o: Date.now() }); refresh(true); }), 'word'));
+    const add = el('div', 'vadd', btn('btn btn-primary btn-sm', 'Add pictures', () => pick.click()), pick, keyed(addBox('Add a word, like Career', v => { put(id('v'), { k: 'tile', t: v, o: Date.now() }); refresh(true); }), 'word'));
     box.append(tiles.length ? '' : nextCard('', 'What does a good year look like?'), add, grid);
     return { title: 'Vision board', side: tiles.length ? 'Drag to arrange' : '', body: box };
   };
@@ -715,7 +705,7 @@ window.Planner = (() => {
   };
 
   PAGES.due = () => {
-    const list = dueList().filter(i => !i.done || new Date(i.due) > now() - 86400000).slice().sort((a, b) => new Date(a.due) - new Date(b.due)), c = el('section', 'glass pcard');
+    const list = dues.filter(i => !i.done || new Date(i.due) > now() - 86400000).slice().sort((a, b) => new Date(a.due) - new Date(b.due)), c = el('section', 'glass pcard');
     list.forEach(i => { const d = new Date(i.due), n = daysApart(now(), d); c.append(el('div', 'dline' + (i.done ? ' done' : ''), el('p', '', el('b', '', i.title || 'Untitled'), el('span', '', [i.course, `${wd(d)}, ${short(d)} at ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`, i.note].filter(Boolean).join(' · '))), el('strong', '', i.done ? 'Done' : d < now() ? 'Past due' : n === 0 ? 'Today' : plural(n, 'day')))); });
     if (!list.length) c.append(el('p', 'pmeta', 'Nothing due. Type “add quiz due Friday 5pm for MATH 2405H” in the bar on Home, or text it to your assistant.'));
     return { title: 'Deadlines', side: list.length ? `${list.filter(i => !i.done).length} to go` : '', body: c };
@@ -809,41 +799,12 @@ window.Planner = (() => {
   const close = () => {
     if (!isOpen) return;
     menu(false); if (document.activeElement) document.activeElement.blur();
-    isOpen = false; if (example) endExample(true);
+    isOpen = false;
     document.querySelectorAll('.flydigit, .sheet').forEach(n => n.remove());
     document.body.classList.remove('planning'); $('planner').hidden = true;
     const rail = $('rail'), phone = small.matches;
     move(rail, [{ translate: phone ? '0 130%' : '-130% 0' }, { translate: '0 0' }], { duration: 420 });
     move($('main'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
-  };
-
-  // ---------- an example to try, never saved ----------
-  const startExample = () => {
-    example = true; recs = {}; yearShown = false; weekAt = 0; Object.keys(rings).forEach(k => delete rings[k]); PAGES.today.last = '';
-    let o = 0, seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const g = (i, t, why, by) => { recs[i] = { k: 'goal', t, why, by, at: 1, o: o++ }; };
-    const t = (x, d, gl, done) => { recs['t' + o] = { k: 'task', t: x, d, g: gl || '', done: !!done, at: 1, o: o++, past: d && d < '2027-04-12' }; };
-    g('gm', 'A in MATH 2405H', 'It opens the research path.', ''); g('gi', 'Summer internship', 'Real data, real team.', '2027-05-07'); g('gr', 'Run a 10K', 'I miss running.', '');
-    ['Problem sets 1 to 4', 'Office hours twice', 'Midterm 1', 'Problem sets 5 to 8', 'Redo the midterm'].forEach((x, i) => t(x, key(new Date(2027, 1, 3 + i * 9)), 'gm', true));
-    ['Rewrite the resume', 'Apply to 10 places', 'Mock interview'].forEach((x, i) => t(x, key(new Date(2027, 2, 2 + i * 8)), 'gi', true)); t('Run 5K without stopping', '2027-04-03', 'gr', true);
-    t('Outline the essay', '2027-04-12', '', true); t('Read chapter 7', '2027-04-13', 'gm', true); t('Laundry', '2027-04-13', ''); t('Follow up with the recruiter', '2027-04-14', 'gi', true);
-    t('Finish problem set 9', '2027-04-15', 'gm'); t('Email Dr. Lee about research', '2027-04-15', 'gi'); t('Push the portfolio fix', '2027-04-15', 'gi', true); t('Submit the essay', '2027-04-16', ''); t('Easy 6 km run', '2027-04-17', 'gr'); t('Weekly reset', '2027-04-18', '');
-    t('Practice exam, timed', '', 'gm'); t('Portfolio case study', '', 'gi'); t('Sign up for a race', '', 'gr');
-    for (let w = 0; w < 15; w++) for (let i = 0; i < 3; i++) t(['Reading', 'Lab writeup', 'Group meeting'][i], key(plus(new Date(2026, 11, 28), w * 7 + i * 2)), '', w < 14 && rnd() < .35 + .6 * Math.abs(Math.sin(w * 1.3)));
-    Object.keys(recs).filter(i => recs[i].k === 'task' && recs[i].d >= '2027-04-12' && /^(Reading|Lab writeup|Group meeting)$/.test(recs[i].t)).forEach(i => delete recs[i]);
-    [['hg', 'Gym', .7], ['hr', 'Read 10 pages', .55], ['hl', 'Leetcode', .8], ['hs', 'Asleep by 12', .45]].forEach(([i, x], n) => { recs[i] = { k: 'habit', t: x, at: 1, o: n, from: '2026-12-28' }; });
-    for (let i = 0; i < 109; i++) { const d = key(plus(new Date(2026, 11, 28), i)), swing = .25 * Math.sin(i / 9); recs['day-' + d] = { k: 'day', at: 1, h: ['hg', 'hr', 'hl', 'hs'].filter((h, n) => i === 108 ? n === 0 : i > 102 && n < 3 ? i > 103 + n : rnd() < [.7, .55, .8, .42][n] + swing) }; }
-    recs['wheel-2027-03'] = { k: 'wheel', at: 1, s: { Career: 6, Health: 4, Money: 5, Relationships: 8, Style: 6, Home: 6, Learning: 8, Fun: 7 } };
-    recs['wheel-2027-04'] = { k: 'wheel', at: 1, s: { Career: 7, Health: 6, Money: 5, Relationships: 8, Style: 7, Home: 6, Learning: 9, Fun: 5 } };
-    recs['reset-2027-04-12'] = { k: 'reset', at: 1, a: ['Mornings at the library', 'Leaving the essay to the last night', 'The mock interview', '', 'Review chapters 1 to 4\nStart the next essay early'] };
-    recs['note-2027-04-14'] = { k: 'note', at: 1, line: 'The recruiter wrote back.' }; recs['note-2027-04-13'] = { k: 'note', at: 1, line: 'Slow day, but the reading got done.', text: 'Library until 4, then a walk around the Drillfield.' };
-    ['Career', 'sky-dark-tall', 'Mountains', 'sky-light', 'Strong', 'sky-light-tall', 'sky-dark', 'Curious'].forEach((x, i) => { recs['v' + i] = /^sky/.test(x) ? { k: 'tile', src: `/assets/${x}.webp`, t: '', at: 1, o: i } : { k: 'tile', t: x, at: 1, o: i }; });
-    ['See the northern lights', 'Publish a paper', 'Learn to cook ten dishes'].forEach((x, i) => { recs['b' + i] = { k: 'bucket', t: x, w: '', done: i === 2, at: 1, o: i }; }); ['Iceland', 'Kyoto', 'Patagonia'].forEach((x, i) => { recs['c' + i] = { k: 'bucket', t: x, w: 'go', done: false, at: 1, o: i }; });
-    $('planExample').hidden = false; page = ''; go('today');
-  };
-  const endExample = quiet => {
-    example = false; recs = mine; yearShown = false; weekAt = 0; offers = null; Object.keys(rings).forEach(k => delete rings[k]); PAGES.today.last = '';
-    $('planExample').hidden = true; if (!quiet) { page = ''; go('today'); }
   };
 
   // ---------- go ----------
@@ -855,11 +816,10 @@ window.Planner = (() => {
   document.querySelectorAll('.plan-back').forEach(b => b.addEventListener('click', () => window.dashBack()));
   $('planLogo').addEventListener('click', () => go('year'));
   $('planMore').addEventListener('click', () => menu(true)); $('planShade').addEventListener('click', () => menu(false));
-  $('planExampleEnd').addEventListener('click', () => endExample());
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen && !document.querySelector('.sheet')) menu(false); });
   small.addEventListener('change', () => { if (isOpen) { menu(false); paint(false); } });
   let shownDay = today();
-  setInterval(() => { if (!example && today() !== shownDay) { shownDay = today(); offers = null; refresh(); } }, 60000);
+  setInterval(() => { if (today() !== shownDay) { shownDay = today(); offers = null; refresh(); } }, 60000);
 
   return {
     open, close, load, pull, forget,
@@ -867,6 +827,6 @@ window.Planner = (() => {
     isOpen: () => isOpen,
     given: (d, e) => { dues = d; events = e; refresh(); },
     showWeek: d => { weekAt = Math.floor(daysApart(mondayOf(now()), d) / 7); open('week'); },
-    todayTasks: () => Object.values(mine).filter(r => r.k === 'task' && !r.del && r.d === key(new Date())).sort(byOrder),
+    todayTasks: () => Object.values(recs).filter(r => r.k === 'task' && !r.del && r.d === key(new Date())).sort(byOrder),
   };
 })();
