@@ -62,8 +62,8 @@
   // ---------- tabs ----------
   const hour = new Date().getHours();
   const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const TITLES = { home: `${greeting}, Aryaman`, due: 'Due', week: 'This week', morning: 'Morning brief', outfit: "Today's outfit", packing: 'Packing', reading: 'Reading', ideas: 'Project ideas', misc: 'Misc ideas', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
-  const tabs = [...document.querySelectorAll('.tab')];
+  const TITLES = { home: `${greeting}, Aryaman`, morning: 'Morning brief', outfit: "Today's outfit", packing: 'Packing', reading: 'Reading', ideas: 'Project ideas', misc: 'Misc ideas', courses: 'Course materials', grades: 'Grades', texts: 'Texts', system: 'System' };
+  const tabs = [...document.querySelectorAll('.tab[role="tab"]')]   // Plan isn't one of these: it opens the planner;
   // A tab can hold a few views. Each view keeps its own #name, so older links still work.
   const viewsOf = t => t.dataset.views.split(' ');
   const tabOf = view => tabs.find(t => viewsOf(t).includes(view));
@@ -97,6 +97,19 @@
     if (name === 'texts' && !textsLoaded) loadTexts();
     if (name === 'reading') markReadingSeen();
   };
+  // ---------- the planner (planner.js) takes the place of this page and its menu ----------
+  const planPage = h => h.startsWith('plan-') && Planner.has(h.slice(5)) ? h.slice(5) : { plan: 'today', due: 'due', week: 'week' }[h];
+  const openPlan = (page, opts) => {
+    if (endGlide) endGlide();
+    if (!Planner.isOpen()) history.pushState({ plan: true }, '', '#plan-' + page);   // so the phone's own back gesture works too
+    Planner.open(page, opts);
+  };
+  window.dashBack = () => {
+    if (history.state && history.state.plan) { history.back(); return; }
+    history.replaceState(null, '', '#' + current); fromHash();
+  };
+  window.dashPlanChanged = () => { if (homeData.usage !== undefined) renderHome(); };
+  $('planTab').addEventListener('click', () => openPlan('today', { pop: true }));
   const viewToOpen = t => lastView[t.dataset.tab] || viewsOf(t)[0];
   const openTab = (t, opts) => select(viewToOpen(t), opts);
   tabs.forEach(t => t.addEventListener('click', () => openTab(t)));
@@ -184,7 +197,7 @@
     drag = null; swallowUntil = 0;
     const t = e.touches[0];
     // The screen edges belong to the phone's own back gesture.
-    if (!phone.matches || e.touches.length > 1 || t.clientX < 20 || t.clientX > innerWidth - 20) return;
+    if (Planner.isOpen() || !phone.matches || e.touches.length > 1 || t.clientX < 20 || t.clientX > innerWidth - 20) return;
     if (e.target.closest('.rail, .tools') || !getSelection().isCollapsed) return;
     drag = { x0: t.clientX, y0: t.clientY, dx: 0, x: 0, speed: 0, trail: [], peers: {}, panel: null };
   }, { passive: true });
@@ -220,7 +233,9 @@
   document.addEventListener('click', e => { if (Date.now() < swallowUntil && e.target.closest('.stage')) { e.preventDefault(); e.stopPropagation(); } }, true);
 
   const fromHash = () => {
-    const h = location.hash.slice(1);
+    const h = location.hash.slice(1), page = planPage(h);
+    if (page) { if (!current) select('home', { updateHash: false }); Planner.open(page); return; }
+    Planner.close();
     if (h.startsWith('item-')) { select('reading', { updateHash: false }); openFromHash(); }
     else select(TITLES[h] ? h : (current || 'home'), { updateHash: false });
   };
@@ -229,91 +244,20 @@
   // ---------- header, theme, sign out ----------
   $('today').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   $('signout').addEventListener('click', async () => {
+    await Planner.forget();
     try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) {}
     location.href = '/login';
   });
 
-  // ---------- Due ----------
-  let deadlines = [], upcoming = [];
-  const renderDeadlines = data => {
-    const list = $('deadlines'); list.replaceChildren();
-    const items = arr(data && data.items)
-      .filter(i => i && i.due && !isNaN(parseDate(i.due)))
-      .sort((a, b) => parseDate(a.due) - parseDate(b.due));
-    deadlines = items;
-    $('dueStamp').textContent = stamp(data && data.updated);
+  // ---------- deadlines and calendar: shown on Home and in the planner ----------
+  let deadlines = [], upcoming = [], calendar = null;
+  const readDeadlines = data => {
+    deadlines = arr(data && data.items).filter(i => i && i.due && !isNaN(parseDate(i.due))).sort((a, b) => parseDate(a.due) - parseDate(b.due));
     const t = Date.now();
-    const recent = items.filter(i => parseDate(i.due) > t - 86400000 || !i.done);
-    $('dueEmpty').hidden = recent.length > 0;
-    recent.forEach(i => {
-      const d = parseDate(i.due);
-      const li = el('li', i.done ? 'done' : '');
-      li.append(el('span', 'tag', i.course || 'Class'));
-      const t1 = el('span', 't', i.title || 'Untitled');
-      t1.append(el('span', 'm', `${fmtDay(d)}, ${fmtTime(d)}${i.note ? ' · ' + i.note : ''}`));
-      li.append(t1);
-      li.append(el('span', 'left', i.done ? 'Done' : left(d - t)));
-      list.append(li);
-    });
-    upcoming = items.filter(i => !i.done && parseDate(i.due) > t);
+    upcoming = deadlines.filter(i => !i.done && parseDate(i.due) > t);
     const soon = upcoming.filter(i => parseDate(i.due) - t < 7 * 86400000).length;
     const chip = $('chipDue'); chip.textContent = soon; chip.hidden = soon === 0;
-    tick();
   };
-  const tick = () => {
-    const n = upcoming.find(i => parseDate(i.due) > Date.now());
-    $('next').hidden = !n;
-    if (!n) return;
-    const d = parseDate(n.due);
-    $('nextCount').textContent = left(d - Date.now());
-    $('nextTitle').textContent = n.title || 'Untitled';
-    $('nextMeta').textContent = `${n.course ? n.course + ', ' : ''}${fmtDay(d)} at ${fmtTime(d)}`;
-  };
-  setInterval(tick, 30000);
-
-  // ---------- Week ----------
-  let calendar = null, weekOffset = 0;
-  const monday = off => {
-    const d = new Date(); d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7);
-    return d;
-  };
-  const renderWeek = () => {
-    const box = $('week'); box.replaceChildren();
-    const events = arr(calendar && calendar.events);
-    $('weekEmpty').hidden = events.length > 0 || deadlines.length > 0;
-    $('weekStamp').textContent = stamp(calendar && calendar.updated);
-    const start = monday(weekOffset);
-    const end = new Date(start); end.setDate(end.getDate() + 6);
-    $('wkRange').textContent = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} to ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
-    const byDay = {};
-    const put = (d, item) => (byDay[dayKey(d)] = byDay[dayKey(d)] || []).push(item);
-    events.forEach(e => {
-      const s = parseDate(e && e.start); if (isNaN(s)) return;
-      put(s, { t: s.getTime(), title: e.title || 'Event', when: e.all_day ? 'All day' : fmtTime(s), where: e.where || '', due: false });
-    });
-    deadlines.filter(i => !i.done).forEach(i => {
-      const d = parseDate(i.due); put(d, { t: d.getTime(), title: i.title || 'Due', when: `Due ${fmtTime(d)}`, where: i.course || '', due: true });
-    });
-    const todayKey = dayKey(new Date());
-    for (let k = 0; k < 7; k++) {
-      const d = new Date(start); d.setDate(d.getDate() + k);
-      const col = el('div', 'day' + (dayKey(d) === todayKey ? ' today' : ''));
-      const h = el('h3'); h.append(el('span', '', d.toLocaleDateString(undefined, { weekday: 'short' })), el('span', '', String(d.getDate())));
-      col.append(h);
-      const list = (byDay[dayKey(d)] || []).sort((a, b) => a.t - b.t);
-      if (!list.length) col.append(el('p', 'none', '—'));
-      list.forEach(x => {
-        const ev = el('div', 'ev' + (x.due ? ' due' : ''));
-        ev.append(el('b', '', x.title), el('span', '', x.where ? `${x.when} · ${x.where}` : x.when));
-        col.append(ev);
-      });
-      box.append(col);
-    }
-  };
-  $('wkPrev').addEventListener('click', () => { weekOffset--; renderWeek(); });
-  $('wkNext').addEventListener('click', () => { weekOffset++; renderWeek(); });
-  $('wkToday').addEventListener('click', () => { weekOffset = 0; renderWeek(); });
 
   // ---------- Morning ----------
   const renderMorning = data => {
@@ -801,9 +745,9 @@
     return n;
   };
   // A glass card. Its heading is the button, stretched over the card, so rows inside can have their own controls.
-  const homeCard = (name, label, note) => {
+  const homeCard = (name, label, note, open = () => select(name)) => {
     const c = el('section', 'card glass c-' + name), h = el('h2'), b = el('button', 'card-open', label);
-    b.type = 'button'; b.addEventListener('click', () => select(name));
+    b.type = 'button'; b.addEventListener('click', open);
     h.append(b);
     const top = el('div', 'card-top'); top.append(h);
     if (note) top.append(el('span', 'note', note));
@@ -852,13 +796,14 @@
     const now = new Date(), key = dayKey(now), rows = [];
     eventsOn(key).forEach(({ e, s, end }) => rows.push({ t: e.all_day ? 0 : +s, title: e.title || 'Event', when: e.all_day ? 'All day' : fmtTime(s), done: !e.all_day && (isNaN(end) ? s : end) < now }));
     duesOn(key).forEach(i => { const d = parseDate(i.due); rows.push({ t: +d, title: i.title || 'Due', when: 'Due ' + fmtTime(d), done: i.done === true }); });
+    Planner.todayTasks().forEach(t => rows.push({ t: +now + (t.done ? -1 : 1), title: t.t, when: 'Task', done: t.done }));
     // The scheduled tasks that run today. Ticked only when the run is in the log.
     const ran = task => arr(homeData.usage && homeData.usage.runs).some(r => r.task === task && dayKey(new Date(r.at)) === key);
     const task = (id, title, h, m) => { const d = new Date(now); d.setHours(h, m, 0, 0); rows.push({ t: +d, title, when: fmtTime(d), done: ran(id) }); };
     if (now.getDay() === 1) task('weekly-brief', 'AI and tech brief', 7, 3);
     task('newsletter-digest', 'Newsletter digest', 20, 47);
     rows.sort((a, b) => a.t - b.t);
-    const c = homeCard('week', 'Today', `${rows.filter(r => r.done).length} of ${rows.length} done`);
+    const c = homeCard('week', 'Today', `${rows.filter(r => r.done).length} of ${rows.length} done`, () => openPlan('today'));
     let from = Math.max(0, rows.findIndex(r => r.t >= now) - 2);
     if (rows.every(r => r.t < now)) from = rows.length - 4;
     from = Math.max(0, Math.min(from, rows.length - 4));
@@ -946,7 +891,7 @@
   };
 
   const strip = () => {
-    const box = el('div', 'card glass strip'), first = monday(0);
+    const box = el('div', 'card glass strip');
     for (let k = 0; k < 14; k++) {
       const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + k);
       const key = dayKey(d), dues = duesOn(key).filter(i => !i.done).length, evs = eventsOn(key).length;
@@ -956,7 +901,7 @@
       for (let j = 0; j < Math.min(4, dues + evs); j++) dots.append(el('i', j < dues ? 'due' : ''));
       b.append(el('span', '', name), el('b', '', String(d.getDate())), dots);
       b.setAttribute('aria-label', `${fmtDay(d)}: ${evs} ${evs === 1 ? 'event' : 'events'}, ${dues} due`);
-      b.addEventListener('click', () => { weekOffset = Math.floor(Math.round((d - first) / 86400000) / 7); renderWeek(); select('week'); });
+      b.addEventListener('click', () => { openPlan('week'); Planner.showWeek(d); });
       box.append(b);
     }
     return box;
@@ -1034,13 +979,13 @@
   }
 
   // ---------- go ----------
-  const NAMES = ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas', 'misc', 'packing', 'done'];
+  const NAMES = ['deadlines', 'morning', 'feed', 'control', 'usage', 'courses', 'grades', 'calendar', 'outfit', 'ideas', 'misc', 'packing', 'done', 'plan'];
   const loadAll = async () => {
     dataProblem = '';
     const got = await Promise.all(NAMES.map(load));
     const d = Object.fromEntries(NAMES.map((n, i) => [n, got[i]]));
     banner(dataProblem);
-    renderDeadlines(d.deadlines);
+    readDeadlines(d.deadlines);
     renderMorning(d.morning);
     outfit = d.outfit; renderOutfit();
     feedItems = arr(d.feed && d.feed.items).slice().sort((a, b) => parseDate(b.date) - parseDate(a.date));
@@ -1051,7 +996,9 @@
     packing = d.packing; renderPacking();
     renderCourses(d.courses);
     gradesData = d.grades; renderGrades();
-    calendar = d.calendar; renderWeek();
+    calendar = d.calendar;
+    Planner.given(deadlines, arr(calendar && calendar.events).filter(e => e && !isNaN(parseDate(e.start))));
+    if (d.plan) Planner.load(d.plan);
     renderSystem(d.control, d.usage);
     homeData = { usage: d.usage, courses: d.courses };
     renderHome();

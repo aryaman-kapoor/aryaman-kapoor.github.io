@@ -9,9 +9,10 @@ password every time a session ends.
 
 The dashboard's data is NOT in this repo. It lives in a separate private
 GitHub repo that this server reaches with a token for that one repo. The server
-writes two files there: data/done.json (the ticks on saved ideas and packing) and
+writes these there: data/done.json (the ticks on saved ideas and packing),
 data/asks.json (sentences typed into the bar on Home, which the texting assistant
-reads and answers in the same file). Everything else it only reads. With a
+reads and answers in the same file), data/plan.json (the planner) and data/board/
+(vision board pictures). Everything else it only reads. With a
 read-only token, ticks stay on each device and the bar says it can't send.
 
 Environment variables (Render):
@@ -47,7 +48,7 @@ log = logging.getLogger("dash")
 bp = Blueprint("dash", __name__)
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
-DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar", "outfit", "ideas", "misc", "packing", "done", "asks"}
+DATA_NAMES = {"deadlines", "feed", "morning", "control", "usage", "courses", "grades", "calendar", "outfit", "ideas", "misc", "packing", "done", "asks", "plan"}
 DEFAULT_IDENTITY = "e8928d81-869d-4ad7-a3f0-081114560f13"
 
 SESSION_TTL = 12 * 3600          # a signed-in session lasts 12 hours
@@ -236,7 +237,8 @@ def _headers(resp):
     if request.is_secure:
         resp.headers["Strict-Transport-Security"] = "max-age=31536000"
     if request.path.startswith("/api/") or request.path in ("/dashboard", "/login"):
-        resp.headers["Cache-Control"] = "no-store"
+        kept = request.method == "GET" and request.path.startswith("/api/board/") and resp.status_code == 200
+        resp.headers["Cache-Control"] = "private, max-age=604800" if kept else "no-store"
     return resp
 
 
@@ -449,12 +451,12 @@ def _merge_ticks(old, new):
     return ticks, changed
 
 
-def _github_file(name, method, body=None):
+def _github_file(name, method, body=None, ext="json"):
     repo, token = cfg("GH_DATA_REPO"), cfg("GH_DATA_TOKEN")
     if not (repo and token):
         raise RuntimeError("not configured")
     base, branch = cfg("GH_API_BASE", "https://api.github.com").rstrip("/"), cfg("GH_DATA_BRANCH", "main")
-    url = f"{base}/repos/{repo}/contents/data/{name}.json"
+    url = f"{base}/repos/{repo}/contents/data/{name}.{ext}"
     if method == "GET":
         url += "?ref=" + urllib.parse.quote(branch)
     req = urllib.request.Request(url, method=method, data=json.dumps({**body, "branch": branch}).encode() if body else None, headers={
@@ -600,6 +602,143 @@ def api_ask():
         return jsonify(error="Couldn't send that. Try again, or text the assistant."), 502
     start_assistant()
     return jsonify(ask=ask)
+
+
+# ---------- the planner ----------
+# One flat file of small records: a goal, a task, a habit, one day's habit ticks and so on. Each
+# carries the time it last changed, and the newest copy wins, so two devices can both be used.
+# A deleted record stays as a marker; otherwise an older device would bring it back.
+
+PLAN_ID = re.compile(r"[A-Za-z0-9_-]{1,60}")
+PLAN_RECORD_MAX, PLAN_FILE_MAX = 8000, 900_000   # GitHub returns a file's content only up to 1 MB
+
+
+class TooBig(Exception):
+    """The planner file has no room for this change."""
+
+
+def _merge_plan(old, new):
+    records = dict((old or {}).get("records") or {}) if isinstance(old, dict) else {}
+    for k, rec in new.items():
+        cur = records.get(k)
+        if not isinstance(cur, dict) or rec["at"] > cur.get("at", 0):
+            records[k] = rec
+    raw = json.dumps({"updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "records": records},
+                     separators=(",", ":"), ensure_ascii=False).encode()
+    if len(raw) > PLAN_FILE_MAX:
+        raise TooBig()
+    return records, raw
+
+
+def _save_plan(new):
+    local = cfg("DATA_DIR")
+    if local:
+        records, raw = _merge_plan(_read_data("plan"), new)
+        with open(os.path.join(local, "plan.json"), "wb") as f:
+            f.write(raw)
+        return records
+    for attempt in range(4):
+        sha, old = None, None
+        try:
+            cur = _github_file("plan", "GET")
+            sha, old = cur["sha"], json.loads(base64.b64decode(cur["content"]))
+        except urllib.error.HTTPError as e:
+            if e.code != 404:   # 404: nothing planned yet
+                raise
+        records, raw = _merge_plan(old, new)
+        body = {"message": "Update plan", "content": base64.b64encode(raw).decode()}
+        if sha:
+            body["sha"] = sha
+        try:
+            _github_file("plan", "PUT", body)
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 404):
+                raise ReadOnly()
+            if e.code in (409, 422) and attempt < 3:
+                time.sleep(0.4 * (attempt + 1))
+                continue
+            raise
+        _cache["plan"] = (time.time() + 30, json.loads(raw))
+        return records
+
+
+@bp.post("/api/plan")
+def api_plan():
+    if not _signed_in():
+        return _need_login()
+    sent = (request.get_json(silent=True) or {}).get("records")
+    if not isinstance(sent, dict) or not 0 < len(sent) <= 200:
+        abort(400)
+    now, new = int(time.time() * 1000), {}
+    for k, rec in sent.items():
+        if not PLAN_ID.fullmatch(k) or not isinstance(rec, dict) or type(rec.get("at")) is not int:
+            abort(400)
+        if len(json.dumps(rec)) > PLAN_RECORD_MAX:
+            return jsonify(error="That entry is too long to save."), 413
+        new[k] = {**rec, "at": max(1, min(rec["at"], now))}
+    try:
+        with _done_lock:
+            records = _save_plan(new)
+        return jsonify(records={k: records[k] for k in new})
+    except TooBig:
+        return jsonify(error="The planner is full. Delete some old entries first."), 413
+    except ReadOnly:
+        return jsonify(error="Your plan is only saved on this device for now.", readonly=True), 503
+    except Exception as e:
+        log.warning("saving the plan failed: %s", e)
+        why = f" (GitHub said {e.code})" if isinstance(e, urllib.error.HTTPError) else ""
+        return jsonify(error=f"Couldn't sync your plan{why}. It's saved on this device and will sync later."), 502
+
+
+BOARD_ID = re.compile(r"v[a-z0-9]{6,30}")
+BOARD_MAX = 600_000
+
+
+@bp.post("/api/board/<pid>")
+def api_board_add(pid):
+    """One vision board picture, already shrunk to a JPEG by the page."""
+    if not _signed_in():
+        return _need_login()
+    if not BOARD_ID.fullmatch(pid) or (request.content_length or BOARD_MAX + 1) > BOARD_MAX:
+        abort(400)
+    raw = request.get_data()
+    if raw[:3] != b"\xff\xd8\xff":
+        abort(400)
+    try:
+        local = cfg("DATA_DIR")
+        if local:
+            os.makedirs(os.path.join(local, "board"), exist_ok=True)
+            with open(os.path.join(local, "board", pid + ".jpg"), "wb") as f:
+                f.write(raw)
+        else:
+            _github_file(f"board/{pid}", "PUT", {"message": "Add a vision board picture", "content": base64.b64encode(raw).decode()}, ext="jpg")
+    except Exception as e:
+        log.warning("saving a picture failed: %s", e)
+        return jsonify(error="Couldn't save that picture. Try again."), 502
+    return jsonify(ok=True)
+
+
+@bp.get("/api/board/<pid>")
+def api_board(pid):
+    if not _signed_in():
+        return _need_login()
+    if not BOARD_ID.fullmatch(pid):
+        abort(404)
+    try:
+        local = cfg("DATA_DIR")
+        if local:
+            path = os.path.join(local, "board", pid + ".jpg")
+            raw = open(path, "rb").read() if os.path.isfile(path) else None
+        else:
+            raw = _fetch_repo_file(f"board/{pid}.jpg")
+    except Exception as e:
+        log.warning("picture read failed for %s: %s", pid, e)
+        abort(502)
+    if raw is None or raw[:3] != b"\xff\xd8\xff":
+        abort(404)
+    resp = make_response(raw)
+    resp.headers["Content-Type"] = "image/jpeg"
+    return resp
 
 
 PHOTO_NAME = re.compile(r"[A-Za-z0-9_-]{1,100}\.jpg")

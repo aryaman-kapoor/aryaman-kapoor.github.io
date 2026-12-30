@@ -7,7 +7,8 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/site.css?v=1797499418">
-<link rel="stylesheet" href="/css/dashboard.css?v=1798506000">
+<link rel="stylesheet" href="/css/dashboard.css?v=1798672000">
+<link rel="stylesheet" href="/css/planner.css?v=1798672000">
 <script src="/js/mode-init.js?v=1797499418"></script>
 </head>
 <body>
@@ -21,15 +22,15 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>
       <span class="lbl">Home</span>
     </button>
-    <button class="tab" role="tab" id="tab-schedule" data-tab="schedule" data-views="due week morning" aria-controls="p-due p-week p-morning" aria-selected="false" tabindex="-1">
+    <button class="tab" type="button" id="planTab">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
-      <span class="lbl">Schedule</span><span class="chip" id="chipDue" hidden></span>
+      <span class="lbl">Plan</span><span class="chip" id="chipDue" hidden></span>
     </button>
     <button class="tab" role="tab" id="tab-outfit" data-tab="outfit" data-views="outfit packing" aria-controls="p-outfit p-packing" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9V7.6a2 2 0 1 0-2-2M12 9l8.5 6.2a1.5 1.5 0 0 1-.9 2.8H4.4a1.5 1.5 0 0 1-.9-2.8z"/></svg>
       <span class="lbl">Outfit</span>
     </button>
-    <button class="tab" role="tab" id="tab-reading" data-tab="reading" data-views="reading" aria-controls="p-reading" aria-selected="false" tabindex="-1">
+    <button class="tab" role="tab" id="tab-reading" data-tab="reading" data-views="reading morning" aria-controls="p-reading p-morning" aria-selected="false" tabindex="-1">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12v14H4zM16 9h4v8a2 2 0 0 1-4 2M7.5 9h5M7.5 13h5"/></svg>
       <span class="lbl">Reading</span><span class="chip" id="chipReading" hidden></span>
     </button>
@@ -74,9 +75,8 @@
     </div>
   </header>
   <div class="subs" id="subs">
-    <div class="seg sub" role="group" aria-label="Schedule sections" data-group="schedule" hidden>
-      <button type="button" data-view="due" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg><span>Due</span></button>
-      <button type="button" data-view="week" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Week</span></button>
+    <div class="seg sub" role="group" aria-label="Reading sections" data-group="reading" hidden>
+      <button type="button" data-view="reading" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h12v14H4zM16 9h4v8a2 2 0 0 1-4 2M7.5 9h5M7.5 13h5"/></svg><span>Reading</span></button>
       <button type="button" data-view="morning" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 5v3M4.7 9.7l1.8 1.8M19.3 9.7l-1.8 1.8"/></svg><span>Morning brief</span></button>
     </div>
     <div class="seg sub" role="group" aria-label="Outfit sections" data-group="outfit" hidden>
@@ -111,36 +111,8 @@
     <div class="cards" id="cards"></div>
   </section>
 
-  <!-- Due -->
-  <section class="panel glass" role="tabpanel" id="p-due" aria-labelledby="tab-schedule" hidden>
-    <div class="next" id="next" hidden>
-      <p class="next-label">Next due</p>
-      <p class="count" id="nextCount"></p>
-      <p class="next-title" id="nextTitle"></p>
-      <p class="muted" id="nextMeta"></p>
-    </div>
-    <ol class="deadlines" id="deadlines"></ol>
-    <p class="empty" id="dueEmpty" hidden>Nothing due. Text the assistant "add quiz due Friday 5pm for MATH 2405H" to add something, or wait for Canvas notices to fill this in.</p>
-    <p class="stamp" id="dueStamp"></p>
-  </section>
-
-  <!-- Week -->
-  <section class="panel glass" role="tabpanel" id="p-week" aria-labelledby="tab-schedule" hidden>
-    <div class="week-bar">
-      <div class="seg" role="group" aria-label="Change week">
-        <button type="button" id="wkPrev" aria-label="Previous week">‹</button>
-        <button type="button" id="wkToday">This week</button>
-        <button type="button" id="wkNext" aria-label="Next week">›</button>
-      </div>
-      <p class="week-range" id="wkRange"></p>
-    </div>
-    <div class="week" id="week"></div>
-    <p class="empty" id="weekEmpty" hidden>No calendar data yet. It refreshes every morning, or text "refresh calendar".</p>
-    <p class="stamp" id="weekStamp"></p>
-  </section>
-
   <!-- Morning -->
-  <section class="panel glass" role="tabpanel" id="p-morning" aria-labelledby="tab-schedule" hidden>
+  <section class="panel glass" role="tabpanel" id="p-morning" aria-labelledby="tab-reading" hidden>
     <div id="morningBody"></div>
     <p class="empty" id="morningEmpty" hidden>The morning brief is set up but paused until next semester. When it runs, it's texted to you each morning and the school part appears here.</p>
     <p class="stamp" id="morningStamp"></p>
@@ -255,8 +227,38 @@
   </section>
 </main>
 
+<!-- The planner: opens from Plan, with its own menu -->
+<div class="planner" id="planner" hidden>
+  <main class="plan-main">
+    <header class="plan-head">
+      <h1 id="planTitle" tabindex="-1">Today</h1>
+      <p id="planSide"></p>
+    </header>
+    <p class="banner plan-ex" id="planExample" hidden><span>Example plan, set in April. Not saved.</span><button class="btn btn-primary btn-sm" id="planExampleEnd" type="button">Start my own</button></p>
+    <p class="banner" id="planNote" role="status" hidden></p>
+    <div class="pbody" id="planBody"></div>
+  </main>
+  <div class="plan-shade" id="planShade" hidden></div>
+  <nav class="plan-rail glass" id="planRail" aria-label="Planner">
+    <button class="plan-back" type="button"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>Main menu</button>
+    <button class="plan-logo" id="planLogo" type="button" aria-label="Year in weeks"></button>
+    <div class="plan-menu" id="planMenu"><i id="planMark"></i></div>
+    <p id="planWeekNo"></p>
+  </nav>
+  <nav class="plan-bar glass" id="planBar" aria-label="Planner shortcuts">
+    <button class="plan-back" type="button" aria-label="Back to the main menu"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <button type="button" data-page="today">Today</button>
+    <button type="button" data-page="week">Week</button>
+    <button type="button" data-page="goals">Goals</button>
+    <button type="button" data-page="habits">Habits</button>
+    <button type="button" id="planMore" aria-label="Planner menu" aria-expanded="false"><svg class="pi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </nav>
+  <p class="plan-toast" id="planToast" role="status" hidden></p>
+</div>
+
 <script src="/js/theme.js?v=1797499418"></script>
 <script src="/js/garments.js?v=1797911000"></script>
-<script src="/js/dashboard.js?v=1798506000"></script>
+<script src="/js/planner.js?v=1798672000"></script>
+<script src="/js/dashboard.js?v=1798672000"></script>
 </body>
 </html>

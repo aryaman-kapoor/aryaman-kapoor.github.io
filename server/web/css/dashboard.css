@@ -70,36 +70,6 @@ body{ min-height:100vh; }
 .seg button[aria-pressed="true"]{ background:var(--accent); color:var(--on-accent); }
 .btn-sm{ height:36px; padding:0 14px; font-size:14px; }
 
-/* ---------- Due ---------- */
-.next{ border-radius:var(--r-md); padding:24px; margin-bottom:20px; background:color-mix(in srgb, var(--accent) 10%, var(--surface)); }
-.next p{ margin:0; }
-.next-label{ color:var(--muted); font-size:14px; }
-.count{ font-size:clamp(44px, 7vw, 72px); font-weight:700; letter-spacing:-.04em; line-height:1; margin:6px 0 10px !important; color:var(--accent); font-variant-numeric:tabular-nums; }
-.next-title{ font-size:20px; font-weight:600; letter-spacing:-.01em; }
-.deadlines{ list-style:none; margin:0; padding:0; }
-.deadlines li{ display:grid; grid-template-columns:116px 1fr auto; gap:16px; align-items:center; padding:14px 0; border-top:1px solid var(--line); }
-.deadlines li:first-child{ border-top:0; }
-.tag{ text-align:center; overflow:hidden; text-overflow:ellipsis; font-size:13px; padding:3px 10px; border-radius:var(--r-pill); border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
-.deadlines .t{ font-weight:560; }
-.deadlines .m{ display:block; font-size:14px; color:var(--muted); font-weight:400; }
-.deadlines .left{ font-variant-numeric:tabular-nums; color:var(--accent); font-weight:600; white-space:nowrap; }
-.deadlines .done .t{ text-decoration:line-through; color:var(--muted); }
-.deadlines .done .left{ color:var(--muted); font-weight:400; }
-
-/* ---------- Week ---------- */
-.week-bar{ display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
-.week-range{ margin:0; font-weight:600; }
-.week{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:8px; }
-.day{ border:1px solid var(--line); border-radius:var(--r-md); padding:10px; min-height:150px; display:flex; flex-direction:column; gap:6px; }
-.day.today{ border-color:var(--accent); background:color-mix(in srgb, var(--accent) 7%, var(--surface)); }
-.day h3{ margin:0 0 4px; font-size:13px; font-weight:600; color:var(--muted); display:flex; justify-content:space-between; }
-.day.today h3{ color:var(--accent); }
-.ev{ font-size:13px; line-height:1.3; padding:6px 8px; border-radius:8px; background:var(--glass-low); overflow-wrap:anywhere; }
-.ev b{ display:block; font-weight:600; }
-.ev span{ color:var(--muted); }
-.ev.due{ background:color-mix(in srgb, var(--accent-2) 20%, transparent); }
-.day .none{ color:var(--muted); font-size:13px; opacity:.6; }
-
 /* ---------- Morning ---------- */
 .mb h3{ font-size:16px; margin:18px 0 6px; font-weight:620; }
 .mb h3:first-child{ margin-top:0; }
@@ -291,10 +261,6 @@ body{ min-height:100vh; }
   .dash-head h1{ font-size:clamp(42px, 12.8vw, 52px); }
   .panel{ padding:20px; border-radius:var(--r-md); }
   .sys{ grid-template-columns:1fr; }
-  .deadlines li{ grid-template-columns:1fr auto; }
-  .deadlines .tag{ display:none; }
-  .week{ grid-template-columns:1fr; }
-  .day{ min-height:0; }
   .gcats li{ grid-template-columns:1fr 54px 76px; }
   /* The picture sits at the top of the page and scrolls away with it */
   .sky{ position:absolute; inset:0 0 auto; height:173vw; background:var(--sky-tall) center top / 100% auto no-repeat; }
@@ -317,9 +283,6 @@ body{ min-height:100vh; }
   .stand .books{ height:208px; width:68px; left:12px; }
   .bare{ margin-top:34px; }
   .kind{ display:block; }
-}
-@media (min-width:761px) and (max-width:1000px){
-  .week{ grid-template-columns:repeat(4, minmax(0,1fr)); }
 }
 @media (prefers-reduced-motion:reduce){
   .ask-log .busy::before{ animation:none; }
