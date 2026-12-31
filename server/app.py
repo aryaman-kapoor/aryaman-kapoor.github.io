@@ -152,6 +152,7 @@ def _fire():
             "Content-Type": "application/json",
         },
     )
+    why = "it couldn't be reached"
     for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
@@ -161,12 +162,15 @@ def _fire():
                 return
         except urllib.error.HTTPError as e:
             log.warning("fire failed: HTTP %s %s", e.code, e.read()[:300])
+            why = "too many runs were started, or your Claude usage limit is reached" if e.code == 429 else f"Claude refused the start (error {e.code})"
             if e.code < 500 and e.code != 429:
                 break  # bad token or request; retrying won't help
         except Exception as e:  # network error
             log.warning("fire failed: %s", e)
+            why = "it couldn't be reached"
         time.sleep(5 * (attempt + 1))
     _stats["fire_errors"] += 1
+    dash.fail_waiting(f"The assistant couldn't start: {why}. Nothing was changed. Try again in a while.")
 
 
 def _schedule_fire():

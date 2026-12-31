@@ -796,7 +796,7 @@
     const now = new Date(), key = dayKey(now), rows = [];
     eventsOn(key).forEach(({ e, s, end }) => rows.push({ t: e.all_day ? 0 : +s, title: e.title || 'Event', when: e.all_day ? 'All day' : fmtTime(s), done: !e.all_day && (isNaN(end) ? s : end) < now }));
     duesOn(key).forEach(i => { const d = parseDate(i.due); rows.push({ t: +d, title: i.title || 'Due', when: 'Due ' + fmtTime(d), done: i.done === true }); });
-    Planner.todayTasks().forEach(t => rows.push({ t: +now + (t.done ? -1 : 1), title: t.t, when: 'Task', done: t.done }));
+    Planner.todayTasks().forEach(t => rows.push({ t: +now + (t.done ? -1 : 1), title: Planner.plain(t.t), links: Planner.linkButtons(t.t), when: 'Task', done: t.done }));
     // The scheduled tasks that run today. Ticked only when the run is in the log.
     const ran = task => arr(homeData.usage && homeData.usage.runs).some(r => r.task === task && dayKey(new Date(r.at)) === key);
     const task = (id, title, h, m) => { const d = new Date(now); d.setHours(h, m, 0, 0); rows.push({ t: +d, title, when: fmtTime(d), done: ran(id) }); };
@@ -812,7 +812,7 @@
     let marked = false;
     shown.forEach(r => {
       if (!marked && r.t > now) { ul.append(nowRow()); marked = true; }
-      const li = el('li', r.done ? 'done' : ''); li.append(el('i', 'dot'), el('b', '', r.title), el('span', '', r.when));
+      const li = el('li', r.done ? 'done' : ''); li.append(el('i', 'dot'), el('b', '', r.title), ...(r.links || []), el('span', '', r.when));
       if (r.done) li.append(el('span', 'vh', 'done'));
       ul.append(li);
     });
@@ -915,36 +915,74 @@
 
   // ---------- The bar on Home: a sentence for the texting assistant ----------
   // The server saves it and starts the assistant, which does the work and writes its answer back.
-  let askTimer = 0, asking = null;
-  const showAsk = (a, problem) => {
-    const box = $('askLog'); box.replaceChildren(); box.hidden = !a && !problem;
-    if (box.hidden) return;
-    const waiting = a && a.status === 'waiting', slow = waiting && Date.now() - parseDate(a.at) > 4 * 60000;
-    if (a) box.append(el('p', 'said', a.text || ''));
-    box.append(el('p', 'answer' + (waiting && !slow ? ' busy' : ''), problem || (slow ? "Still waiting. The answer shows here when it's ready." : waiting ? 'Working on it. This usually takes a minute or two.' : a.reply || 'Done.')));
-    if (!waiting) {
-      const x = el('button', 'ask-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Dismiss');
-      x.addEventListener('click', () => { if (a) askHidden.add([a.id]); showAsk(null); $('askText').focus(); });
-      box.append(x);
-    }
-  };
+  // status: waiting, working (a slow job has started), done, or failed with the reason in reply.
+  // One that never gets an answer counts as failed too; a late answer still replaces that.
+  let askTimer = 0, asksDrawn = '';
+  const pending = new Set();
+  const isOpenAsk = a => a.status === 'waiting' || a.status === 'working';
+  const askAge = a => Date.now() - parseDate(a.at);
+  const askState = a => !isOpenAsk(a) ? (a.status === 'failed' ? 'failed' : 'done') : askAge(a) > (a.status === 'working' ? 25 : 10) * 60000 ? 'late' : 'open';
+  const NO_ANSWER = "The assistant didn't answer in time, so this may not have been done. Try again, or text it.";
+  const failTitle = text => /^\s*(please\s+)?(add|new|plan|remind|save|journal|move)\b|https?:\/\//i.test(text || '') ? 'Not added' : "That didn't work";
   const askHidden = seenStore('dash-hidden-asks');
+  const askCard = ({ text, state, reply, again, dismiss }) => {
+    const bad = state === 'failed' || state === 'late', box = el('div', 'ask-log' + (bad ? ' bad' : ''));
+    if (bad) box.append(el('p', 'fail', failTitle(text)));
+    if (text) { const p = el('p', 'said'); p.append(...Planner.linked(text)); box.append(p); }
+    const p = el('p', 'answer' + (state === 'open' ? ' busy' : '')); p.append(...Planner.linked(reply)); box.append(p);
+    if (again) { const b = el('button', 'btn btn-quiet btn-sm', 'Try again'); b.type = 'button'; b.addEventListener('click', again); box.append(b); }
+    if (dismiss) {
+      const x = el('button', 'ask-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Dismiss');
+      x.addEventListener('click', dismiss); box.append(x);
+    }
+    return box;
+  };
+  const askReply = (a, state) => state === 'late' ? NO_ANSWER : state === 'open' ? (a.status === 'working' && a.reply) || 'Working on it. This usually takes a minute or two.' : a.reply || (state === 'failed' ? 'The assistant gave no reason.' : 'Done.');
+  let asks = [], askProblem = null;   // askProblem: a sentence that never left this page, and why
+  const showAsks = () => {
+    const mine = asks.filter(a => askAge(a) < 24 * 3600000 && !askHidden.has(a.id));
+    // Always the newest, plus older ones still open or failed, so a failure can't slip by.
+    const cards = mine.filter(a => a === asks[asks.length - 1] || askState(a) !== 'done').slice(-4).reverse();
+    const drawn = JSON.stringify([askProblem, cards.map(a => [a.id, askState(a), a.reply])]);
+    if (drawn === asksDrawn) return;
+    asksDrawn = drawn;
+    const retry = text => { $('askText').value = text; $('askText').focus(); };
+    $('askLog').replaceChildren(
+      ...(askProblem ? [askCard({ ...askProblem, state: 'failed', dismiss: () => { askProblem = null; showAsks(); $('askText').focus(); } })] : []),
+      ...cards.map(a => {
+        const state = askState(a), hide = () => { askHidden.add([a.id]); pending.delete(a.id); showAsks(); $('askText').focus(); };
+        return askCard({ text: a.text, state, reply: askReply(a, state), dismiss: state === 'open' ? null : hide,
+          again: state === 'failed' || state === 'late' ? () => { hide(); retry(a.text || ''); } : null });
+      }));
+    $('askLog').hidden = !$('askLog').children.length;
+  };
   const checkAsks = async () => {
     clearTimeout(askTimer);
     const r = await get('/api/data/asks');
-    const last = arr(r.ok && r.data && r.data.asks).slice(-1)[0];
-    if (r.ok && last && Date.now() - parseDate(last.at) < 24 * 3600000 && !askHidden.has(last.id)) {
-      const answered = asking === last.id && last.status !== 'waiting';
-      if (last.status === 'waiting') asking = last.id;
-      showAsk(last);
-      if (answered) { asking = null; await loadAll(); }
+    if (r.ok) {
+      asks = arr(r.data && r.data.asks).filter(a => a && a.id);
+      const ended = asks.filter(a => pending.has(a.id) && askState(a) !== 'open');
+      asks.forEach(a => { if (askState(a) === 'open') pending.add(a.id); });
+      ended.filter(a => !isOpenAsk(a)).forEach(a => pending.delete(a.id));
+      const news = ended.filter(a => !isOpenAsk(a) || !late.has(a.id));
+      ended.forEach(a => { if (isOpenAsk(a)) late.add(a.id); });
+      showAsks();
+      if (news.length) {
+        if (Planner.isOpen() || current !== 'home') {   // the cards are on Home, so say it here too
+          const a = news[news.length - 1], state = askState(a), msg = Planner.plain(askReply(a, state)), bad = state !== 'done';
+          Planner.toast((bad ? failTitle(a.text) + ': ' : '') + (msg.length > 180 ? msg.slice(0, 177) + '…' : msg), null, bad ? 12000 : 6000);
+        }
+        await loadAll();
+      }
     }
-    if (asking && !document.hidden) {
-      const age = last ? Date.now() - parseDate(last.at) : 0;
-      if (age < 60 * 60000) askTimer = setTimeout(checkAsks, age < 4 * 60000 ? 6000 : 30000);
+    if (pending.size && !document.hidden) {
+      const age = Math.min(...[...pending].map(i => { const a = asks.find(x => x.id === i); return a ? askAge(a) : 0; }));
+      if (age < 60 * 60000) askTimer = setTimeout(checkAsks, age < 10 * 60000 ? 6000 : 30000);
+      else if (!r.ok) askTimer = setTimeout(checkAsks, 30000);
     }
   };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && asking) checkAsks(); });
+  const late = new Set();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && pending.size) checkAsks(); });
   $('ask').addEventListener('submit', async e => {
     e.preventDefault();
     const field = $('askText'), text = field.value.trim(), go = $('askGo');
@@ -957,9 +995,9 @@
       r = { ...(await res.json().catch(() => ({}))), ok: res.ok };
     } catch (err) {}
     go.disabled = false;
-    if (!r.ok) { showAsk(null, r.error || "Couldn't reach the server. Your sentence is still in the bar."); return; }
+    if (!r.ok) { askProblem = { text, reply: (r.error || "Couldn't reach the server.") + ' Your sentence is still in the bar.' }; showAsks(); return; }
     field.value = ''; field.blur();
-    asking = r.ask.id; showAsk(r.ask);
+    askProblem = null; pending.add(r.ask.id); asks = [...asks, r.ask]; showAsks();
     clearTimeout(askTimer); askTimer = setTimeout(checkAsks, 15000);
   });
   // The microphone shows only where the browser can turn speech into text.
@@ -971,7 +1009,7 @@
       if (ear) { ear.stop(); return; }
       ear = new Speech(); ear.lang = navigator.language || 'en-US'; ear.interimResults = true;
       ear.onresult = ev => { $('askText').value = [...ev.results].map(x => x[0].transcript).join(''); };
-      ear.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') showAsk(null, 'The microphone is blocked for this site in your browser settings.'); };
+      ear.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { askProblem = { text: '', reply: 'The microphone is blocked for this site in your browser settings.' }; showAsks(); } };
       ear.onend = () => { ear = null; mic.setAttribute('aria-pressed', 'false'); };
       mic.setAttribute('aria-pressed', 'true');
       try { ear.start(); } catch (err) { ear.onend(); }

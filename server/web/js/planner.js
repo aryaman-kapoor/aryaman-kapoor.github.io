@@ -44,6 +44,31 @@ window.Planner = (() => {
   const range = mon => `${long(mon)} to ${plus(mon, 6).getMonth() === mon.getMonth() ? plus(mon, 6).getDate() : long(plus(mon, 6))}`;
   const wd = (d, s = 'short') => show(d, { weekday: s });
 
+  // ---------- links inside text ----------
+  // A pasted link shows as a small button with the site's name; the rest of the text stays as it was typed.
+  const LINK = /https?:\/\/[^\s<>"]+/gi;
+  const linksIn = text => [...String(text || '').matchAll(LINK)].map(m => {
+    let raw = m[0].replace(/[.,;:!?'\]]+$/, '');
+    if (raw.endsWith(')') && !raw.includes('(')) raw = raw.replace(/\)+$/, '');
+    try { const u = new URL(raw); return { raw, at: m.index, url: u.href, host: u.hostname.replace(/^www\./, '') }; } catch (e) { return null; }
+  }).filter(Boolean);
+  const linkTo = l => {
+    const a = el('a', 'plink', el('span', '', l.host)); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.draggable = false;
+    a.setAttribute('aria-label', `Open ${l.host}`);
+    return a;
+  };
+  const linkButtons = text => linksIn(text).map(linkTo);
+  const plain = text => {   // the text without its links, or the site's name if a link is all there is
+    const ls = linksIn(text); if (!ls.length) return String(text || '');
+    let s = String(text); ls.forEach(l => { s = s.replace(l.raw, ' '); });
+    return s.replace(/\s+/g, ' ').replace(/^[\s:,-]+|[\s:,-]+$/g, '') || ls[0].host;
+  };
+  const linked = text => {   // the text with each link in its place
+    const out = []; let from = 0; text = String(text || '');
+    linksIn(text).forEach(l => { out.push(text.slice(from, l.at), linkTo(l)); from = l.at + l.raw.length; });
+    return [...out, text.slice(from)];
+  };
+
   // ---------- records ----------
   const STORE = 'dash-plan';
   let recs = {};
@@ -206,7 +231,7 @@ window.Planner = (() => {
     return box;
   };
   const addBox = (label, fn, extra) => {
-    const f = el('form', 'padd'), i = el('input'); i.type = 'text'; i.maxLength = 200; i.placeholder = label; i.setAttribute('aria-label', label); i.autocomplete = 'off'; i.enterKeyHint = 'done';
+    const f = el('form', 'padd'), i = el('input'); i.type = 'text'; i.maxLength = 600; i.placeholder = label; i.setAttribute('aria-label', label); i.autocomplete = 'off'; i.enterKeyHint = 'done';
     f.append(i); if (extra) f.append(extra);
     f.addEventListener('submit', e => { e.preventDefault(); const v = i.value.trim(); if (!v) return; i.value = ''; f.dataset.key && (focusAfter = f.dataset.key); fn(v); });
     return f;
@@ -227,9 +252,9 @@ window.Planner = (() => {
   const taskRow = (t, meta) => {
     const row = el('div', 'ptask' + (t.done ? ' done' : ''));
     row.dataset.id = t.id;
-    const name = btn('pname', '', () => editTask(t.id)); name.append(el('span', '', el('span', 'strike', t.t)));
+    const name = btn('pname', '', () => editTask(t.id)); name.append(el('span', '', el('span', 'strike', plain(t.t))));
     if (meta) name.append(el('small', '', meta));
-    row.append(check(t.done, t.t, () => tickTask(t, row)), name);
+    row.append(check(t.done, plain(t.t), () => tickTask(t, row)), name, ...linkButtons(t.t));
     return row;
   };
   const nextCard = (label, text, action, extra) => el('div', 'pnext', el('p', 'plabel', label), el('p', 'pbig', text), action, extra);
@@ -242,7 +267,7 @@ window.Planner = (() => {
       const i = el(type === 'select' ? 'select' : type === 'area' ? 'textarea' : 'input');
       if (type === 'select') options.forEach(([v, t]) => { const o = el('option', '', t); o.value = v; i.append(o); });
       else if (type !== 'area') i.type = type;
-      if (type === 'text') i.maxLength = 200;
+      if (type === 'text') i.maxLength = 600;
       i.value = value || '';
       f.append(el('label', '', el('span', '', label), i));
       return [k, i];
@@ -257,11 +282,11 @@ window.Planner = (() => {
     d.showModal();
   };
   let toastTimer = 0;
-  const toast = (msg, undo) => {
+  const toast = (msg, undo, ms = 6000) => {
     const t = $('planToast'); t.replaceChildren(el('span', '', msg)); t.hidden = false;
     if (undo) t.append(btn('', 'Undo', () => { t.hidden = true; undo(); }));
     move(t, [{ opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' }], { duration: 260 });
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 6000);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
   };
   const drop = (i, what) => {
     put(i, { del: true }); refresh();
@@ -280,7 +305,7 @@ window.Planner = (() => {
   let held = null;
   const dragging = (n, { zones, over, onDrop }) => {
     n.addEventListener('pointerdown', e => {
-      if (e.button || held || e.target.closest('.pcheck')) return;
+      if (e.button || held || e.target.closest('.pcheck, .plink')) return;
       const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType !== 'mouse';
       let ghost = null, r = null, at = null, x = x0, y = y0, scroll = 0;
       const lift = () => {
@@ -350,9 +375,10 @@ window.Planner = (() => {
     const top = el('section', 'glass pcard hero');
     if (hero) {
       const row = el('div', 'bigtask' + (hero.done ? ' done' : '')); row.dataset.id = hero.id;
-      const name = btn('pname', '', () => editTask(hero.id)); name.append(el('span', '', el('span', 'strike', hero.t)));
-      row.append(check(hero.done, hero.t, () => tickTask(hero, row, 1500), 'big'), name);
-      const left = el('div', 'hero-l', el('p', 'plabel', next ? 'Next' : 'All done for today'), row);
+      const name = btn('pname', '', () => editTask(hero.id)); name.append(el('span', '', el('span', 'strike', plain(hero.t))));
+      row.append(check(hero.done, plain(hero.t), () => tickTask(hero, row, 1500), 'big'), name);
+      const open = linkButtons(hero.t);
+      const left = el('div', 'hero-l', el('p', 'plabel', next ? 'Next' : 'All done for today'), row, open.length && el('p', 'plinks', ...open));
       if (g) {
         const s = stepsOf(g), bar = el('span', 'mini'); s.slice(0, 16).forEach(t => bar.append(el('i', t.done ? 'on' : '')));
         left.append(el('p', 'pmeta', bar, el('span', '', `${s.filter(t => t.done).length} of ${s.length} steps`)));
@@ -415,7 +441,7 @@ window.Planner = (() => {
     const next = all('task').filter(t => !t.done && t.d >= key(mon) && t.d <= key(plus(mon, 6)) && (weekAt || t.d >= today())).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : byOrder(a, b))[0];
     const turn = by => () => { weekAt = by ? weekAt + by : 0; refresh(false, by); };
     const mom = el('div', 'momentum', el('b', '', p + '%'), el('span', '', `${s.done} of ${plural(s.of, 'task')} and habits done`));
-    box.append(el('div', 'whead', nextCard(next ? 'Next' : 'This week', next ? next.t : s.tasks ? 'Everything planned is done.' : 'Nothing planned yet.'), mom), steps(turn(-1), turn(1), 'This week', turn(0)));
+    box.append(el('div', 'whead', nextCard(next ? 'Next' : 'This week', next ? plain(next.t) : s.tasks ? 'Everything planned is done.' : 'Nothing planned yet.'), mom), steps(turn(-1), turn(1), 'This week', turn(0)));
     const grid = el('div', 'wgrid');
     for (let i = 0; i < 7; i++) {
       const d = plus(mon, i), k = key(d), list = tasksOn(k), col = el('section', 'wday glass' + (k === today() ? ' now' : ''));
@@ -624,7 +650,7 @@ window.Planner = (() => {
         const d = el('select', 'pgoal'); d.setAttribute('aria-label', `Day for ${o.t}`);
         for (let j = 0; j < 7; j++) { const x = el('option', '', wd(plus(nextMon, j))); x.value = j; d.append(x); }
         d.value = o.d; d.addEventListener('change', () => { o.d = +d.value; });
-        row.append(c, el('p', '', el('b', '', o.t), el('span', '', o.why)), d); right.append(row);
+        row.append(c, el('p', '', el('b', '', plain(o.t)), el('span', '', o.why)), d); right.append(row);
       });
       const goB = btn('btn btn-primary btn-sm', '', () => {
         const yes = list.filter(o => o.on);
@@ -647,9 +673,9 @@ window.Planner = (() => {
     let timer = 0; const save = () => { clearTimeout(timer); if (t.value !== ((get('note-' + d) || {}).text || '')) put('note-' + d, { k: 'note', text: t.value }); };
     t.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(save, 2500); }); t.addEventListener('change', save);
     const lab = el('label', '', 'Today'); lab.htmlFor = 'journalText';
-    box.append(el('section', 'glass pcard', el('h2', '', lab), n.line && el('p', 'jline', n.line), t));
+    box.append(el('section', 'glass pcard', el('h2', '', lab), n.line && el('p', 'jline', ...linked(n.line)), t));
     const old = all('note').filter(r => r.id !== 'note-' + d && (r.line || r.text)).sort((a, b) => a.id < b.id ? 1 : -1);
-    if (old.length) { const c = el('section', 'glass pcard', el('h2', '', 'Earlier')); old.slice(0, 200).forEach(r => c.append(el('article', 'jold', el('p', '', show(day(r.id.slice(5)), { weekday: 'short', month: 'short', day: 'numeric' })), el('div', '', r.line && el('p', 'jline', r.line), r.text && el('p', 'jtext', r.text))))); box.append(c); }
+    if (old.length) { const c = el('section', 'glass pcard', el('h2', '', 'Earlier')); old.slice(0, 200).forEach(r => c.append(el('article', 'jold', el('p', '', show(day(r.id.slice(5)), { weekday: 'short', month: 'short', day: 'numeric' })), el('div', '', r.line && el('p', 'jline', ...linked(r.line)), r.text && el('p', 'jtext', ...linked(r.text)))))); box.append(c); }
     return { title: 'Journal', side: plural(old.length + (n.line || n.text ? 1 : 0), 'entry', 'entries'), body: box };
   };
 
@@ -657,7 +683,7 @@ window.Planner = (() => {
     const items = all('bucket').sort(byOrder), box = el('div', 'p-bucket');
     [['', 'Do once', 'Add something to do'], ['go', 'Places to go', 'Add a place']].forEach(([w, title, add]) => {
       const list = items.filter(i => (i.w || '') === w), c = el('section', 'glass pcard', el('h2', '', title));
-      list.forEach(i => { const r = el('div', 'ptask' + (i.done ? ' done' : '')), name = btn('pname', '', () => sheet(title, [['t', 'What', 'text', i.t]], v => { if (v.t) { put(i.id, v); refresh(); } }, () => drop(i.id, 'Item'))); name.append(el('span', '', el('span', 'strike', i.t))); r.append(check(i.done, i.t, () => tickTask(i, r)), name); c.append(r); });
+      list.forEach(i => { const r = el('div', 'ptask' + (i.done ? ' done' : '')), name = btn('pname', '', () => sheet(title, [['t', 'What', 'text', i.t]], v => { if (v.t) { put(i.id, v); refresh(); } }, () => drop(i.id, 'Item'))); name.append(el('span', '', el('span', 'strike', plain(i.t)))); r.append(check(i.done, plain(i.t), () => tickTask(i, r)), name, ...linkButtons(i.t)); c.append(r); });
       c.append(keyed(addBox(add, v => { put(id('b'), { k: 'bucket', t: v, w, done: false, o: Date.now() }); refresh(true); }), 'bucket' + w));
       box.append(c);
     });
@@ -822,7 +848,7 @@ window.Planner = (() => {
   setInterval(() => { if (today() !== shownDay) { shownDay = today(); offers = null; refresh(); } }, 60000);
 
   return {
-    open, close, load, pull, forget,
+    open, close, load, pull, forget, toast, plain, linked, linkButtons,
     has: n => !!PAGES[n],
     isOpen: () => isOpen,
     given: (d, e) => { dues = d; events = e; refresh(); },

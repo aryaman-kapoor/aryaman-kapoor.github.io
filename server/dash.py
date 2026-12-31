@@ -550,12 +550,14 @@ def _with_ask(old, ask):
     return {"updated": ask["at"], "asks": (asks + [ask])[-ASKS_KEPT:]}
 
 
-def _save_ask(ask):
+def _update_asks(change, message):
+    """Rewrites data/asks.json with change(old). change returns None to leave the file alone."""
     local = cfg("DATA_DIR")
     if local:
-        data = _with_ask(_read_data("asks"), ask)
-        with open(os.path.join(local, "asks.json"), "w") as f:
-            json.dump(data, f, indent=1)
+        data = change(_read_data("asks"))
+        if data is not None:
+            with open(os.path.join(local, "asks.json"), "w") as f:
+                json.dump(data, f, indent=1)
         return
     for attempt in range(4):
         sha, old = None, None
@@ -565,8 +567,10 @@ def _save_ask(ask):
         except urllib.error.HTTPError as e:
             if e.code != 404:   # 404: nothing asked yet
                 raise
-        data = _with_ask(old, ask)
-        body = {"message": "Ask the assistant", "content": base64.b64encode(json.dumps(data, indent=1).encode()).decode()}
+        data = change(old)
+        if data is None:
+            return
+        body = {"message": message, "content": base64.b64encode(json.dumps(data, indent=1).encode()).decode()}
         if sha:
             body["sha"] = sha
         try:
@@ -576,6 +580,28 @@ def _save_ask(ask):
             if e.code not in (409, 422) or attempt == 3:
                 raise
             time.sleep(0.4 * (attempt + 1))
+
+
+def _save_ask(ask):
+    _update_asks(lambda old: _with_ask(old, ask), "Ask the assistant")
+
+
+def fail_waiting(reason):
+    """The assistant couldn't be started: say why on every sentence still waiting for it."""
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+    def change(old):
+        asks = [a for a in (old or {}).get("asks") or [] if isinstance(a, dict)]
+        waiting = [a for a in asks if a.get("status") == "waiting"]
+        for a in waiting:
+            a.update(status="failed", reply=reason, answered_at=now)
+        return {"updated": now, "asks": asks} if waiting else None
+
+    try:
+        with _done_lock:
+            _update_asks(change, "The assistant couldn't start")
+    except Exception as e:
+        log.warning("saving the failure failed: %s", e)
 
 
 @bp.post("/api/ask")
