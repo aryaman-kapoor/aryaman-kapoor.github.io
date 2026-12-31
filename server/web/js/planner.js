@@ -155,18 +155,19 @@ window.Planner = (() => {
     while (ticked(h, key(d)) && n < 3000) { n++; d = plus(d, -1); }
     return n;
   };
-  const weekStats = mon => {
+  const statsOf = (from, days) => {
     let done = 0, of = 0, tasks = 0, tasksDone = 0;
     const hs = habits(), at = {};
     all('task').forEach(t => { if (t.d) (at[t.d] = at[t.d] || []).push(t); });
-    for (let i = 0; i < 7; i++) {
-      const d = key(plus(mon, i));
+    for (let i = 0; i < days; i++) {
+      const d = key(plus(from, i));
       (at[d] || []).forEach(t => { tasks++; if (t.done) tasksDone++; });
       hs.forEach(h => { if (d >= (h.from || '')) { of++; if (ticked(h.id, d)) done++; } });
     }
     const habitsOnly = !tasks && !done;
-    return { done: done + tasksDone, of: habitsOnly && plus(mon, 6) < now() ? 0 : of + tasks, open: tasks - tasksDone, tasks };
+    return { done: done + tasksDone, of: habitsOnly && plus(from, days - 1) < now() ? 0 : of + tasks, open: tasks - tasksDone, tasks };
   };
+  const weekStats = mon => statsOf(mon, 7);
   let dues = [], events = [];
   const nextDue = () => {
     const list = dues.filter(i => !i.done).map(i => ({ ...i, due: new Date(i.due) }));
@@ -312,6 +313,7 @@ window.Planner = (() => {
         r = n.getBoundingClientRect();
         ghost = n.cloneNode(true); ghost.className += ' ghost';
         Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+        if (touch && n.classList.contains('wtask')) { const w = Math.min(r.width, 170); ghost.classList.add('small'); Object.assign(ghost.style, { width: w + 'px', height: '40px', left: x0 - w / 2 + 'px', top: y0 - 78 + 'px' }); }   // above the finger, so the day under it stays visible
         $('planner').append(ghost); n.classList.add('lifted'); held = n; document.body.classList.add('holding');
         ghost.animate([{ rotate: '0deg', scale: 1 }, { rotate: '-2deg', scale: 1.04 }], { duration: 160, fill: 'forwards', easing: EASE });
         if (navigator.vibrate && touch) navigator.vibrate(12);
@@ -358,7 +360,9 @@ window.Planner = (() => {
   };
 
   // ---------- pages ----------
-  let weekAt = 0, monthAt = 0;   // weeks and months away from now
+  let weekAt = 0, monthAt = 0;   // weeks (Habits) and months (Life wheel) away from now
+  let calAt = 0, calDay = '';   // Month: months away from now, and the chosen day
+  const showDay = d => { calAt = (d.getFullYear() - now().getFullYear()) * 12 + d.getMonth() - now().getMonth(); calDay = key(d); };
   const steps = (prev, next, mid, midFn) => {
     const s = el('div', 'seg'), a = btn('', icon('M14.5 6 8.5 12l6 6'), prev), b = btn('', icon('M9.5 6l6 6-6 6'), next);
     a.setAttribute('aria-label', 'Earlier'); b.setAttribute('aria-label', 'Later');
@@ -436,41 +440,71 @@ window.Planner = (() => {
     return grid;
   };
 
-  PAGES.week = () => {
-    const mon = plus(mondayOf(now()), weekAt * 7), s = weekStats(mon), p = share(s.done, s.of), box = el('div', 'p-week');
-    const next = all('task').filter(t => !t.done && t.d >= key(mon) && t.d <= key(plus(mon, 6)) && (weekAt || t.d >= today())).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : byOrder(a, b))[0];
-    const turn = by => () => { weekAt = by ? weekAt + by : 0; refresh(false, by); };
-    const mom = el('div', 'momentum', el('b', '', p + '%'), el('span', '', `${s.done} of ${plural(s.of, 'task')} and habits done`));
-    box.append(el('div', 'whead', nextCard(next ? 'Next' : 'This week', next ? plain(next.t) : s.tasks ? 'Everything planned is done.' : 'Nothing planned yet.'), mom), steps(turn(-1), turn(1), 'This week', turn(0)));
-    const grid = el('div', 'wgrid');
-    for (let i = 0; i < 7; i++) {
-      const d = plus(mon, i), k = key(d), list = tasksOn(k), col = el('section', 'wday glass' + (k === today() ? ' now' : ''));
-      col.dataset.day = k; col.style.setProperty('--i', i);
-      const stack = el('div', 'wstack');
-      events.filter(e => key(new Date(e.start)) === k).forEach(e => stack.append(el('p', 'wev', el('b', '', e.title || 'Event'), el('span', '', e.all_day ? 'All day' : new Date(e.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))));
-      dues.filter(e => !e.done && key(new Date(e.due)) === k).forEach(e => stack.append(el('p', 'wev due', el('b', '', e.title || 'Due'), el('span', '', ['Due', e.course].filter(Boolean).join(', ')))));
-      list.forEach(t => {
-        const row = taskRow(t, goalName(t.g)); row.classList.add('wtask');
-        dragging(row, {
-          zones: () => [...grid.children],
-          onDrop: (z, y) => {
-            const to = z.dataset.day, others = [...z.querySelectorAll('.wtask')].filter(n => n.dataset.id !== t.id);
-            const at = others.findIndex(n => { const b = n.getBoundingClientRect(); return y < b.top + b.height / 2; });
-            const ord = n => (n && get(n.dataset.id).o) || 0, before = at < 0 ? others[others.length - 1] : others[at - 1], after = at < 0 ? null : others[at];
-            put(t.id, { d: to, o: after ? before ? (ord(before) + ord(after)) / 2 : ord(after) - 1000 : before ? ord(before) + 1000 : t.o || Date.now() });
-            refresh(true);
-            return $('planBody').querySelector(`.wtask[data-id="${t.id}"]`);
-          },
-        });
-        stack.append(row);
+  // A calendar of the month. The chosen day is listed in full next to it, or under it on a phone.
+  PAGES.month = () => {
+    const first = new Date(now().getFullYear(), now().getMonth() + calAt, 1), last = new Date(first.getFullYear(), first.getMonth() + 1, 0), from = key(first), to = key(last);
+    const s = statsOf(first, last.getDate()), box = el('div', 'p-month'), name = show(first, { month: 'long' });
+    if (calDay < from || calDay > to) calDay = calAt ? from : today();
+    const next = all('task').filter(t => !t.done && t.d >= from && t.d <= to && (calAt || t.d >= today())).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : byOrder(a, b))[0];
+    const turn = by => () => { calAt = by ? calAt + by : 0; calDay = ''; refresh(false, by); };
+    const mom = el('div', 'momentum', el('b', '', share(s.done, s.of) + '%'), el('span', '', `${s.done} of ${plural(s.of, 'task')} and habits done`));
+    box.append(el('div', 'whead', nextCard(next ? 'Next' : name, next ? plain(next.t) : s.tasks ? 'Everything planned is done.' : 'Nothing planned yet.'), steps(turn(-1), turn(1), 'This month', turn(0)), mom));
+
+    const grid = el('div', 'mgrid'), start = mondayOf(first), cells = Math.ceil((daysApart(start, last) + 1) / 7) * 7;
+    const eventsOn = k => events.filter(e => key(new Date(e.start)) === k), duesOn = k => dues.filter(e => !e.done && key(new Date(e.due)) === k);
+    const rows = n => [...n.querySelectorAll('.wtask, .mtask')];
+    const drag = (row, t) => dragging(row, {
+      zones: () => [...grid.children, list],
+      onDrop: (z, y) => {
+        const day2 = z.dataset.day, others = rows(z).filter(n => n.dataset.id !== t.id), ord = n => (n && get(n.dataset.id).o) || 0;
+        if (z === list) {   // dropped between others in the day's list
+          const at = others.findIndex(n => { const b = n.getBoundingClientRect(); return y < b.top + b.height / 2; });
+          const before = at < 0 ? others[others.length - 1] : others[at - 1], after = at < 0 ? null : others[at];
+          put(t.id, { d: day2, o: after ? before ? (ord(before) + ord(after)) / 2 : ord(after) - 1000 : before ? ord(before) + 1000 : t.o || Date.now() });
+        } else if (day2 !== t.d) {
+          const was = { d: t.d, o: t.o || 0 };
+          put(t.id, { d: day2, o: Math.max(0, ...tasksOn(day2).map(x => x.o || 0)) + 1000 });
+          toast(`Moved to ${show(day(day2), { weekday: 'long', month: 'short', day: 'numeric' })}`, () => { put(t.id, was); refresh(true); });
+        }
+        refresh(true);
+        return [...$('planBody').querySelectorAll(`[data-id="${t.id}"]`)].find(n => n.offsetParent);
+      },
+    });
+    for (let i = 0; i < cells; i++) {
+      const d = plus(start, i), k = key(d), ts = tasksOn(k), ev = eventsOn(k), du = duesOn(k), n = ts.length + ev.length + du.length;
+      const cell = el('div', 'mday' + (k === today() ? ' now' : '') + (k === calDay ? ' sel' : '') + (k < from || k > to ? ' out' : ''));
+      cell.dataset.day = k; cell.style.setProperty('--i', i);
+      const pick = btn('mpick', String(d.getDate()), () => {
+        if (k < from || k > to) { showDay(d); refresh(false, k < from ? -1 : 1); return; }
+        calDay = k; if (matchMedia('(hover:hover)').matches) focusAfter = 'month-day';   // ready to type a task
+        refresh(true);
+        const p = $('planBody').querySelector('.mside'), how = calmer.matches ? 'instant' : 'smooth';   // bring the day's list into view
+        if (p.getBoundingClientRect().top > innerHeight - (small.matches ? 260 : 160)) { if (small.matches) scrollBy({ top: $('planBody').querySelector('.mcal').getBoundingClientRect().top - 12, behavior: how }); else p.scrollIntoView({ block: 'nearest', behavior: how }); }
       });
-      stack.append(keyed(addBox('Add a task', v => { newTask(v, k); refresh(true); }), k));
-      const fin = list.filter(t => t.done).length;
-      col.append(el('header', '', el('h2', '', wd(d, small.matches ? 'short' : 'long')), el('b', '', String(d.getDate())), el('span', '', list.length ? `${fin} of ${list.length} done` : '')), stack);
-      grid.append(col);
+      pick.setAttribute('aria-label', [show(d, { weekday: 'long', month: 'long', day: 'numeric' }), ts.length && plural(ts.length, 'task'), ev.length && plural(ev.length, 'event'), du.length && `${du.length} due`].filter(Boolean).join(', '));
+      if (k === calDay) pick.setAttribute('aria-current', 'date');
+      const chips = el('div', 'mchips'), items = [
+        ...du.map(e => () => el('p', 'mev due', e.title || 'Due')),
+        ...ev.map(e => () => el('p', 'mev', e.title || 'Event')),
+        ...ts.map(t => () => { const row = taskRow(t); row.classList.add('mtask'); drag(row, t); return row; })];
+      items.slice(0, n > 3 ? 2 : 3).forEach(f => chips.append(f()));
+      if (n > 3) chips.append(el('p', 'mmore', `${n - 2} more`));
+      const dots = el('div', 'mdots');
+      [...du.map(() => 'due'), ...ev.map(() => 'ev'), ...ts.map(t => t.done ? 'done' : '')].slice(0, 4).forEach(c => dots.append(el('i', c)));
+      cell.append(pick, chips, dots); grid.append(cell);
     }
-    box.append(grid);
-    return { title: `Week ${weekNo(mon)}`, side: range(mon), body: box, hint: 'Drag a task to move it. On a phone, hold it first.' };
+
+    const d = day(calDay), mine = tasksOn(calDay), list = el('div', 'wstack'), side = el('section', 'mside glass pcard'); list.dataset.day = calDay;
+    eventsOn(calDay).forEach(e => side.append(el('p', 'wev', el('b', '', e.title || 'Event'), el('span', '', e.all_day ? 'All day' : new Date(e.start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })))));
+    duesOn(calDay).forEach(e => side.append(el('p', 'wev due', el('b', '', e.title || 'Due'), el('span', '', ['Due', e.course].filter(Boolean).join(', ')))));
+    mine.forEach(t => { const row = taskRow(t, goalName(t.g)); row.classList.add('wtask'); drag(row, t); list.append(row); });
+    side.prepend(el('header', '', el('h2', '', show(d, { weekday: 'long', month: 'long', day: 'numeric' })), mine.length ? el('span', '', `${mine.filter(t => t.done).length} of ${mine.length} done`) : ''));
+    side.append(list, keyed(addBox('Add a task', v => { newTask(v, calDay); refresh(true); }), 'month-day'));
+
+    const names = el('div', 'mnames'); names.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 7; i++) names.append(el('span', '', wd(plus(start, i))));
+    box.append(el('div', 'mwrap', el('div', 'mcal glass', names, grid), side));
+    return { title: show(first, { month: 'long', year: 'numeric' }), side: s.tasks ? `${s.tasks - s.open} of ${plural(s.tasks, 'task')} done` : '', body: box, hint: 'Pick a day to see it. Drag a task to another day to move it. On a phone, hold it first.' };
   };
 
   PAGES.goals = () => {
@@ -562,7 +596,7 @@ window.Planner = (() => {
     }
     const key2 = el('p', 'ykey', el('span', '', '0% ', ...[0, 1, 2, 3, 4].map(i => el('i', 'w' + i)), ' 100% done'), el('span', '', el('i', 'wn'), ' Nothing planned'), el('span', '', el('i', 'wf'), ' Still to come'));
     const s = weekStats(mondayOf(now())), cards = el('div', 'ycards');
-    cards.append(el('section', 'glass pcard', nextCard(`Week ${cur}`, s.open ? `${plural(s.open, 'task')} still open this week.` : s.tasks ? 'This week is done.' : 'Nothing planned this week yet.', btn('btn btn-primary btn-sm', s.open ? 'Open Today' : 'Open Week', () => go(s.open ? 'today' : 'week')))));
+    cards.append(el('section', 'glass pcard', nextCard(`Week ${cur}`, s.open ? `${plural(s.open, 'task')} still open this week.` : s.tasks ? 'This week is done.' : 'Nothing planned this week yet.', btn('btn btn-primary btn-sm', s.open ? 'Open Today' : 'Open Month', () => { if (!s.open) showDay(now()); go(s.open ? 'today' : 'month'); }))));
     const gs = goals(), gc = el('section', 'glass pcard', el('h2', '', 'Goals')), row = el('div', 'grow2');
     gs.slice(0, 3).forEach(g => { const b = btn('gmini', '', () => go('goals')); b.append(ring('goal-' + g.id, goalPct(g.id), 0, 'tiny'), el('span', '', g.t)); row.append(b); });
     gc.append(gs.length ? row : nextCard('', 'No goals yet.', btn('btn btn-quiet btn-sm', 'Add a goal', () => { go('goals'); editGoal(); })));
@@ -578,7 +612,7 @@ window.Planner = (() => {
     const cur = (get(mk(at)) || {}).s || {}, old = (get(mk(prev)) || {}).s || {}, given = AREAS.filter(a => cur[a]);
     const low = given.slice().sort((a, b) => cur[a] - cur[b])[0], box = el('div', 'p-wheel'), left = el('div', 'wl');
     left.append(nextCard('', given.length < AREAS.length ? given.length ? `${plural(AREAS.length - given.length, 'area')} left to score.` : 'How is each part of life going?' : `${low} is lowest, at ${cur[low]}.`,
-      given.length === AREAS.length && btn('btn btn-primary btn-sm', 'Give it one task this week', () => { weekAt = 0; go('week'); })));
+      given.length === AREAS.length && btn('btn btn-primary btn-sm', 'Give it one task this week', () => { showDay(now()); go('month'); })));
     const turn = by => () => { monthAt = Math.min(0, monthAt + by); refresh(false, by); };
     left.append(steps(turn(-1), turn(1)));
     const card = el('section', 'glass pcard'); left.append(card);
@@ -641,7 +675,7 @@ window.Planner = (() => {
     });
     left.append(qs);
     right.append(el('header', '', el('h2', '', 'Next week'), el('span', '', range(nextMon))));
-    if (r.added && !list.length) right.append(el('div', 'radded', el('p', 'pbig', `${plural(r.added, 'task')} added.`), btn('btn btn-primary btn-sm', 'Open next week', () => { weekAt = 1; go('week'); })));
+    if (r.added && !list.length) right.append(el('div', 'radded', el('p', 'pbig', `${plural(r.added, 'task')} added.`), btn('btn btn-primary btn-sm', 'Open next week', () => { showDay(nextMon); go('month'); })));
     else if (!list.length) right.append(el('p', 'pmeta', 'Suggestions show up here: your top 3, anything you didn’t finish, and the next step of each goal.'));
     else {
       list.forEach((o, i) => {
@@ -738,7 +772,7 @@ window.Planner = (() => {
   };
 
   // ---------- the menu, and moving between pages ----------
-  const MENU = [['today', 'Today'], ['week', 'Week'], ['goals', 'Goals'], ['habits', 'Habits'], null, ['vision', 'Vision board'], ['year', 'Year in weeks'], ['wheel', 'Life wheel'], ['reset', 'Reset'], ['journal', 'Journal'], ['bucket', 'Bucket list'], ['due', 'Deadlines']];
+  const MENU = [['today', 'Today'], ['month', 'Month'], ['goals', 'Goals'], ['habits', 'Habits'], null, ['vision', 'Vision board'], ['year', 'Year in weeks'], ['wheel', 'Life wheel'], ['reset', 'Reset'], ['journal', 'Journal'], ['bucket', 'Bucket list'], ['due', 'Deadlines']];
   const NAMES = Object.fromEntries(MENU.filter(Boolean));
   let page = 'today', isOpen = false;
   const typing = () => { const a = document.activeElement; return !!a && $('planBody').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName); };
@@ -852,7 +886,7 @@ window.Planner = (() => {
     has: n => !!PAGES[n],
     isOpen: () => isOpen,
     given: (d, e) => { dues = d; events = e; refresh(); },
-    showWeek: d => { weekAt = Math.floor(daysApart(mondayOf(now()), d) / 7); open('week'); },
+    showDay: d => { showDay(d); open('month'); },
     setDone: (i, on) => { if (get(i)) { put(i, { done: on }); refresh(); } },
     todayTasks: () => tasksOn(today()),
   };

@@ -98,7 +98,7 @@
     if (name === 'reading') markReadingSeen();
   };
   // ---------- the planner (planner.js) takes the place of this page and its menu ----------
-  const planPage = h => h.startsWith('plan-') && Planner.has(h.slice(5)) ? h.slice(5) : { plan: 'today', due: 'due', week: 'week' }[h];
+  const planPage = h => h.startsWith('plan-') && Planner.has(h.slice(5)) ? h.slice(5) : { plan: 'today', due: 'due', week: 'month', 'plan-week': 'month' }[h];
   const openPlan = (page, opts) => {
     if (endGlide) endGlide();
     if (!Planner.isOpen()) history.pushState({ plan: true }, '', '#plan-' + page);   // so the phone's own back gesture works too
@@ -908,7 +908,7 @@
       for (let j = 0; j < Math.min(4, dues + evs); j++) dots.append(el('i', j < dues ? 'due' : ''));
       b.append(el('span', '', name), el('b', '', String(d.getDate())), dots);
       b.setAttribute('aria-label', `${fmtDay(d)}: ${evs} ${evs === 1 ? 'event' : 'events'}, ${dues} due`);
-      b.addEventListener('click', () => { openPlan('week'); Planner.showWeek(d); });
+      b.addEventListener('click', () => { openPlan('month'); Planner.showDay(d); });
       box.append(b);
     }
     return box;
