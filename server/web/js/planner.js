@@ -853,6 +853,7 @@ window.Planner = (() => {
     isOpen: () => isOpen,
     given: (d, e) => { dues = d; events = e; refresh(); },
     showWeek: d => { weekAt = Math.floor(daysApart(mondayOf(now()), d) / 7); open('week'); },
-    todayTasks: () => Object.values(recs).filter(r => r.k === 'task' && !r.del && r.d === key(new Date())).sort(byOrder),
+    setDone: (i, on) => { if (get(i)) { put(i, { done: on }); refresh(); } },
+    todayTasks: () => tasksOn(today()),
   };
 })();

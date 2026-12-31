@@ -251,8 +251,10 @@
 
   // ---------- deadlines and calendar: shown on Home and in the planner ----------
   let deadlines = [], upcoming = [], calendar = null;
+  const dueId = i => 'due-' + String(i.id || i.title || '').replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 70);
+  const giveDues = () => Planner.given(deadlines, arr(calendar && calendar.events).filter(e => e && !isNaN(parseDate(e.start))));
   const readDeadlines = data => {
-    deadlines = arr(data && data.items).filter(i => i && i.due && !isNaN(parseDate(i.due))).sort((a, b) => parseDate(a.due) - parseDate(b.due));
+    deadlines = arr(data && data.items).filter(i => i && i.due && !isNaN(parseDate(i.due))).map(i => ({ ...i, done: isDone({ id: dueId(i), done: i.done }) })).sort((a, b) => parseDate(a.due) - parseDate(b.due));
     const t = Date.now();
     upcoming = deadlines.filter(i => !i.done && parseDate(i.due) > t);
     const soon = upcoming.filter(i => parseDate(i.due) - t < 7 * 86400000).length;
@@ -396,6 +398,7 @@
       if (t) { box.checked = t.done; li.classList.toggle('done', t.done); }
     });
     paintPacking();
+    readDeadlines({ items: deadlines }); giveDues();
     renderHome();
   };
   const syncNote = msg => document.querySelectorAll('.sync-note').forEach(n => { n.textContent = msg; });
@@ -794,16 +797,18 @@
 
   const todayCard = () => {
     const now = new Date(), key = dayKey(now), rows = [];
-    eventsOn(key).forEach(({ e, s, end }) => rows.push({ t: e.all_day ? 0 : +s, title: e.title || 'Event', when: e.all_day ? 'All day' : fmtTime(s), done: !e.all_day && (isNaN(end) ? s : end) < now }));
-    duesOn(key).forEach(i => { const d = parseDate(i.due); rows.push({ t: +d, title: i.title || 'Due', when: 'Due ' + fmtTime(d), done: i.done === true }); });
-    Planner.todayTasks().forEach(t => rows.push({ t: +now + (t.done ? -1 : 1), title: Planner.plain(t.t), links: Planner.linkButtons(t.t), when: 'Task', done: t.done }));
-    // The scheduled tasks that run today. Ticked only when the run is in the log.
+    const tickable = r => ({ ...r, done: isDone(r), tick: on => setDone(r, on) });   // a tick by hand wins over the starting state
+    const short = s => { let h = 0; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return h.toString(36); };
+    eventsOn(key).forEach(({ e, s, end }) => rows.push(tickable({ id: `ev-${key}-${short(e.title + '|' + e.start)}`, t: e.all_day ? 0 : +s, title: e.title || 'Event', when: e.all_day ? 'All day' : fmtTime(s), done: !e.all_day && (isNaN(end) ? s : end) < now })));
+    duesOn(key).forEach(i => { const d = parseDate(i.due); rows.push({ t: +d, title: i.title || 'Due', when: 'Due ' + fmtTime(d), done: i.done === true, tick: on => { setDone({ id: dueId(i) }, on); i.done = on; readDeadlines({ items: deadlines }); giveDues(); } }); });
+    Planner.todayTasks().forEach(t => rows.push({ t: +now + (t.done ? -1 : 1), title: Planner.plain(t.t), links: Planner.linkButtons(t.t), when: 'Task', done: t.done, tick: on => Planner.setDone(t.id, on) }));
+    // The scheduled tasks that run today. Ticked when the run is in the log, or by hand; ticking one doesn't stop it.
     const ran = task => arr(homeData.usage && homeData.usage.runs).some(r => r.task === task && dayKey(new Date(r.at)) === key);
-    const task = (id, title, h, m) => { const d = new Date(now); d.setHours(h, m, 0, 0); rows.push({ t: +d, title, when: fmtTime(d), done: ran(id) }); };
+    const task = (id, title, h, m) => { const d = new Date(now); d.setHours(h, m, 0, 0); rows.push(tickable({ id: `run-${id}-${key}`, t: +d, title, when: fmtTime(d), done: ran(id) })); };
     if (now.getDay() === 1) task('weekly-brief', 'AI and tech brief', 7, 3);
     task('newsletter-digest', 'Newsletter digest', 20, 47);
     rows.sort((a, b) => a.t - b.t);
-    const c = homeCard('week', 'Today', `${rows.filter(r => r.done).length} of ${rows.length} done`, () => openPlan('today'));
+    const count = () => `${rows.filter(r => r.done).length} of ${rows.length} done`, c = homeCard('week', 'Today', count(), () => openPlan('today'));
     let from = Math.max(0, rows.findIndex(r => r.t >= now) - 2);
     if (rows.every(r => r.t < now)) from = rows.length - 4;
     from = Math.max(0, Math.min(from, rows.length - 4));
@@ -812,8 +817,10 @@
     let marked = false;
     shown.forEach(r => {
       if (!marked && r.t > now) { ul.append(nowRow()); marked = true; }
-      const li = el('li', r.done ? 'done' : ''); li.append(el('i', 'dot'), el('b', '', r.title), ...(r.links || []), el('span', '', r.when));
-      if (r.done) li.append(el('span', 'vh', 'done'));
+      const li = el('li', r.done ? 'done' : ''), l = el('label', 'ck'), box = el('input');
+      box.type = 'checkbox'; box.checked = !!r.done; box.setAttribute('aria-label', `Done: ${r.title}`);
+      box.addEventListener('change', () => { r.done = box.checked; r.tick(r.done); li.classList.toggle('done', r.done); c.querySelector('.card-top .note').textContent = count(); });
+      l.append(box); li.append(l, el('b', '', r.title), ...(r.links || []), el('span', '', r.when));
       ul.append(li);
     });
     if (!marked) ul.append(nowRow());
@@ -1023,19 +1030,19 @@
     const got = await Promise.all(NAMES.map(load));
     const d = Object.fromEntries(NAMES.map((n, i) => [n, got[i]]));
     banner(dataProblem);
+    mergeTicks(d.done && d.done.ticks);
     readDeadlines(d.deadlines);
     renderMorning(d.morning);
     outfit = d.outfit; renderOutfit();
     feedItems = arr(d.feed && d.feed.items).slice().sort((a, b) => parseDate(b.date) - parseDate(a.date));
     renderFeed();
-    mergeTicks(d.done && d.done.ticks);
     ideas = d.ideas; renderIdeas();
     misc = d.misc; renderMisc();
     packing = d.packing; renderPacking();
     renderCourses(d.courses);
     gradesData = d.grades; renderGrades();
     calendar = d.calendar;
-    Planner.given(deadlines, arr(calendar && calendar.events).filter(e => e && !isNaN(parseDate(e.start))));
+    giveDues();
     if (d.plan) Planner.load(d.plan);
     renderSystem(d.control, d.usage);
     homeData = { usage: d.usage, courses: d.courses };

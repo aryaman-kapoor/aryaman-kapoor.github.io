@@ -198,9 +198,6 @@ body{ min-height:100vh; }
 .rows b{ flex:1; min-width:0; font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .rows span{ font-size:13px; color:var(--muted); white-space:nowrap; }
 .rows .done b{ text-decoration:line-through; color:var(--muted); }
-.rows .dot{ flex:none; width:18px; height:18px; border-radius:50%; border:1.6px solid var(--ink); display:grid; place-items:center; }
-.rows .done .dot{ border-color:var(--fill); background:var(--fill); box-shadow:0 0 8px var(--glow); }
-.rows .done .dot::after{ content:""; width:4px; height:8px; margin-top:-2px; border:solid #170A10; border-width:0 2px 2px 0; transform:rotate(45deg); }
 .rows .now span{ color:var(--now); }
 .rows .now i{ flex:1; height:1px; background:linear-gradient(90deg, var(--now), transparent); }
 .next-up{ margin-top:auto !important; padding-top:10px; }
@@ -209,10 +206,10 @@ body{ min-height:100vh; }
 .bars span{ font-size:18px; line-height:1.1; font-weight:600; color:var(--now); font-variant-numeric:tabular-nums; }
 .bars .bar{ grid-column:1 / -1; height:5px; border-radius:3px; background:var(--line); }
 .bars .bar i{ display:block; height:5px; border-radius:3px; background:var(--fill); box-shadow:0 0 10px var(--glow); }
-.c-misc .ck{ position:relative; z-index:1; flex:none; min-height:0; margin:-13px -11px; padding:13px 11px; }
-.c-misc .ck input{ width:18px; height:18px; border:1.6px solid var(--ink); }
-.c-misc .ck input::after{ width:4px; height:8px; margin-top:-2px; border-color:#170A10; border-width:0 2px 2px 0; }
-.c-misc .ck input:checked{ background:var(--fill); border-color:var(--fill); }
+:is(.c-misc, .c-week) .ck{ position:relative; z-index:1; flex:none; min-height:0; margin:-13px -11px; padding:13px 11px; }
+:is(.c-misc, .c-week) .ck input{ width:18px; height:18px; border:1.6px solid var(--ink); }
+:is(.c-misc, .c-week) .ck input::after{ width:4px; height:8px; margin-top:-2px; border-color:#170A10; border-width:0 2px 2px 0; }
+:is(.c-misc, .c-week) .ck input:checked{ background:var(--fill); border-color:var(--fill); }
 .kind{ display:none; }
 /* Cards with something standing in them, taller than the card */
 .stand{ padding-left:112px; }
