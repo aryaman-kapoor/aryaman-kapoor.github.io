@@ -11,7 +11,8 @@ The dashboard's data is NOT in this repo. It lives in a separate private
 GitHub repo that this server reaches with a token for that one repo. The server
 writes these there: data/done.json (the ticks on saved ideas and packing),
 data/asks.json (sentences typed into the bar on Home, which the texting assistant
-reads and answers in the same file), data/plan.json (the planner) and data/board/
+reads and answers in the same file), data/pages/ (the text of links in those
+sentences, because most sites are blocked where the assistant runs), data/plan.json (the planner) and data/board/
 (vision board pictures). Everything else it only reads. With a
 read-only token, ticks stay on each device and the bar says it can't send.
 
@@ -43,6 +44,8 @@ import urllib.request
 import uuid
 
 from flask import Blueprint, abort, jsonify, make_response, redirect, request, send_from_directory
+
+import pages
 
 log = logging.getLogger("dash")
 bp = Blueprint("dash", __name__)
@@ -586,6 +589,22 @@ def _save_ask(ask):
     _update_asks(lambda old: _with_ask(old, ask), "Ask the assistant")
 
 
+def _save_pages(ask):
+    """Opens the links in the sentence and saves their text for the assistant, named in the entry's page_file."""
+    urls = pages.links_in(ask["text"])
+    if not urls:
+        return
+    text, name = pages.read_links(urls), f"pages/{ask['id']}"
+    local = cfg("DATA_DIR")
+    if local:
+        os.makedirs(os.path.join(local, "pages"), exist_ok=True)
+        with open(os.path.join(local, name + ".txt"), "w", encoding="utf-8") as f:
+            f.write(text)
+    else:
+        _github_file(name, "PUT", {"message": "Read a linked page", "content": base64.b64encode(text.encode("utf-8", "replace")).decode()}, ext="txt")
+    ask["page_file"] = f"data/{name}.txt"
+
+
 def fail_waiting(reason):
     """The assistant couldn't be started: say why on every sentence still waiting for it."""
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -620,6 +639,10 @@ def api_ask():
             return jsonify(error="That's a lot at once. Wait a few minutes."), 429
         _ask_times.append(time.time())
     ask = {"id": secrets.token_hex(6), "text": text, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "status": "waiting", "reply": ""}
+    try:
+        _save_pages(ask)
+    except Exception as e:   # the assistant can still try the link itself
+        log.warning("saving a linked page failed: %s", e)
     try:
         with _done_lock:
             _save_ask(ask)
